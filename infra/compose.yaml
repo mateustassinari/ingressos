@@ -1,0 +1,35 @@
+# Infraestrutura local para rodar os serviços na máquina.
+# Cada serviço de infraestrutura entra aqui no PR em que passa a ser usado.
+#
+#   docker compose -f infra/compose.yaml up -d
+#   docker compose -f infra/compose.yaml down        # para (mantém os dados)
+#   docker compose -f infra/compose.yaml down -v     # para e apaga os dados
+
+name: ingressos
+
+services:
+  postgres:
+    # Mesma imagem dos testes de integração (libs/testing).
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_USER: ingressos
+      # Senha só para a máquina local; a porta fica presa ao 127.0.0.1.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-dev}
+    ports:
+      # 5433 por padrão para não brigar com outro Postgres local na 5432.
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      # Scripts rodados só na primeira subida, com o volume vazio.
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    # Máquina com pouca RAM: memória limitada e cache do Postgres reduzido.
+    mem_limit: 512m
+    command: ["postgres", "-c", "shared_buffers=128MB", "-c", "max_connections=50"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ingressos"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres-data:

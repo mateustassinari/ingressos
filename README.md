@@ -12,11 +12,13 @@ O mesmo padrão aparece em agendas de serviços públicos, em vagas de matrícul
 
 ## Como rodar
 
-Precisa de JDK 25; se a máquina não tiver, o Gradle baixa.
+Precisa de JDK 25 (se a máquina não tiver, o Gradle baixa) e de Docker para os testes de integração.
 
-```bash
-./gradlew build
-```
+| Comando | O que faz |
+| --- | --- |
+| `./gradlew test` | Testes rápidos: sem Docker nem Spring |
+| `./gradlew build` | Tudo: testes rápidos, testes de integração com Testcontainers e os jars |
+| `docker compose -f infra/compose.yaml up -d` | Sobe a infraestrutura local (Postgres na porta 5433) |
 
 ## Documentação
 
