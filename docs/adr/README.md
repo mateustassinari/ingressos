@@ -7,3 +7,12 @@ Cada decisão importante fica registrada num ADR (*Architecture Decision Record*
 | 1 | [Domínio de ingressos multi-produtor, com o pico como core](0001-dominio-ingressos-multiprodutor.md) | Aceita | 24/11/2026 |
 | 2 | [Reserva por assento, com resultado parcial](0002-reserva-por-assento.md) | Aceita | 24/11/2026 |
 | 3 | [Saga orquestrada pelo Checkout, a partir de uma reserva existente](0003-saga-orquestrada-pelo-checkout.md) | Aceita | 24/11/2026 |
+| 4 | Como garantir as invariantes da reserva no Inventário (Postgres, Redis ou lock), decidido com testes de carga | Prevista | — |
+| 5 | Troca de titular síncrona no Inventário, fora do pico | Prevista | — |
+| 6 | Ordem de chegada na sala de espera | Prevista | — |
+| 7 | Verificação humana comprada, não construída | Prevista | — |
+| 8 | Identidade: CPF verificado no cadastro e titular com conta | Prevista | — |
+| 9 | Revenda oficial como evolução | Prevista | — |
+| 10 | Pausa da fila quando o PSP cai | Prevista | — |
+| 11 | [Spring Boot 4.2, com a versão num lugar só](0011-spring-boot-4-2.md) | Aceita | 28/11/2026 |
+| 12 | Redpanda para eventos e SQS para tarefas | Prevista | — |
