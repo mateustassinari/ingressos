@@ -79,8 +79,8 @@ Os contextos, onde cada um roda, as relações entre eles (com o diagrama) e o n
 
 ### 5.3 Catálogo (supporting, tático leve)
 
-- **Aggregates:** **Evento** (`RASCUNHO → SUBMETIDO → APROVADO → (CANCELADO | ADIADO)`), **Sessão** (setores, mapa, tabela de lotes, abertura da sala e da venda).
-- **Regras:** preço é imutável por lote (mudar preço = novo lote); mapa congelado após a primeira venda no setor, exceto mudança emergencial; a configuração publicada vira snapshot em `SessaoPublicada`.
+- **Aggregates:** **Evento** (`RASCUNHO → SUBMETIDO → APROVADO → (CANCELADO | ADIADO)`; a recusa volta a `RASCUNHO` com o motivo), **Sessão** (setores, mapa, tabela de lotes, abertura da sala e da venda).
+- **Regras:** preço é imutável por lote (mudar preço = novo lote) e sobe estritamente de um lote para o outro; todo lote, menos o último, tem gatilho de virada; mapa congelado após a primeira venda no setor, exceto mudança emergencial; a configuração publicada vira snapshot em `SessaoPublicada`. **No v1, nada muda depois de publicar** (nem lote novo).
 - **Eventos:** ver [eventos](domain/eventos.md#catálogo).
 
 ### 5.4 Checkout (supporting)

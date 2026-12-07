@@ -22,6 +22,8 @@ include(
     "services:queue",
     "services:inventory",
     "services:principal",
+    "services:principal:catalog",
     "libs:architecture",
+    "libs:shared",
     "libs:testing",
 )
