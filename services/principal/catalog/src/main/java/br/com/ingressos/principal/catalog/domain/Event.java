@@ -33,6 +33,12 @@ public final class Event {
         return new Event(id, organizationId, name, EventStatus.DRAFT, null);
     }
 
+    /** Reconstrói um evento já existente (ex.: lido do banco). Não gera eventos de domínio. */
+    public static Event restore(EventId id, OrganizationId organizationId, String name, EventStatus status,
+            @Nullable String rejectionReason) {
+        return new Event(id, organizationId, name, status, rejectionReason);
+    }
+
     public void rename(String newName) {
         requireStatus(EventStatus.DRAFT, "renomear");
         this.name = validName(newName);

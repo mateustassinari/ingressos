@@ -1,3 +1,25 @@
 spring:
   application:
     name: principal
+  threads:
+    virtual:
+      # Cada requisição numa virtual thread: espera de I/O (banco, PSP) não prende thread do sistema.
+      enabled: true
+  datasource:
+    # Valores para a máquina local (infra/compose.yaml); em outro ambiente, vêm das variáveis.
+    url: ${PRINCIPAL_DB_URL:jdbc:postgresql://localhost:5433/principal}
+    username: ${PRINCIPAL_DB_USER:ingressos}
+    password: ${PRINCIPAL_DB_PASSWORD:local-dev}
+  jpa:
+    # Sem consultas disparadas na hora de montar a resposta: tudo é lido dentro da transação.
+    open-in-view: false
+    hibernate:
+      # O Flyway cria as tabelas; o Hibernate só confere se as entidades batem com elas.
+      ddl-auto: validate
+  flyway:
+    # Por enquanto só o catálogo tem tabelas. Cada módulo tem schema e pasta de migrações próprios.
+    schemas: catalog
+    locations: classpath:db/migration/catalog
+  mvc:
+    problemdetails:
+      enabled: true

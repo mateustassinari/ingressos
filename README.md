@@ -19,6 +19,7 @@ Precisa de JDK 25 (se a máquina não tiver, o Gradle baixa) e de Docker para os
 | `./gradlew test` | Testes rápidos: sem Docker nem Spring |
 | `./gradlew build` | Tudo: testes rápidos, testes de integração com Testcontainers e os jars |
 | `docker compose -f infra/compose.yaml up -d` | Sobe a infraestrutura local (Postgres na porta 5433) |
+| `./gradlew :services:principal:bootRun` | Sobe o principal (com o Compose no ar); a API fica em `localhost:8080` e a documentação interativa em [`/swagger-ui.html`](http://localhost:8080/swagger-ui.html) |
 
 ## Documentação
 

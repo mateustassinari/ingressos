@@ -33,6 +33,15 @@ public final class EventDay {
         return new EventDay(id, eventId, startsAt, List.of(), EventDayStatus.DRAFT, null);
     }
 
+    /** Reconstrói uma sessão já existente (ex.: lida do banco). Não gera eventos de domínio. */
+    public static EventDay restore(EventDayId id, EventId eventId, Instant startsAt, List<Section> sections,
+            EventDayStatus status, @Nullable SaleSchedule schedule) {
+        if ((status == EventDayStatus.PUBLISHED) != (schedule != null)) {
+            throw new IllegalStateException("Sessão " + id.value() + ": agenda de venda inconsistente com o status");
+        }
+        return new EventDay(id, eventId, startsAt, sections, status, schedule);
+    }
+
     public void addSection(Section section) {
         requireDraft("adicionar setor");
         if (findSection(section.name()) != null) {

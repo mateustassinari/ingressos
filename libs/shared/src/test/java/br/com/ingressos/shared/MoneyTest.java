@@ -30,6 +30,11 @@ class MoneyTest {
     }
 
     @Test
+    void plainStringHasTwoDecimalPlaces() {
+        assertThat(Money.of("150").toPlainString()).isEqualTo("150.00");
+    }
+
+    @Test
     void formatsInReais() {
         assertThat(Money.of("1500.5")).hasToString("R$ 1.500,50");
     }
