@@ -21,42 +21,42 @@ class ArchitectureRulesTest {
     private static final String MODULES_ROOT = "br.com.ingressos.architecture.fixtures.modules";
 
     @Test
-    void dominioEmJavaPuroPassa() {
+    void plainJavaDomainPasses() {
         assertPasses(ArchitectureRules.DOMAIN_IS_PLAIN_JAVA, Seat.class);
     }
 
     @Test
-    void dominioComSpringFalha() {
+    void domainWithSpringFails() {
         assertFails(ArchitectureRules.DOMAIN_IS_PLAIN_JAVA, "org.springframework", SeatWithSpring.class);
     }
 
     @Test
-    void aplicacaoUsandoAdaptadorFalha() {
+    void applicationUsingAdapterFails() {
         assertFails(ArchitectureRules.APPLICATION_DOES_NOT_KNOW_ADAPTERS, "SeatRepositoryJdbc", ReserveSeats.class);
     }
 
     @Test
-    void relogioInjetadoPassa() {
+    void injectedClockPasses() {
         assertPasses(ArchitectureRules.TIME_COMES_FROM_INJECTED_CLOCK, Seat.class);
     }
 
     @Test
-    void relogioDoSistemaForaDaConfiguracaoFalha() {
+    void systemClockOutsideConfigFails() {
         assertFails(ArchitectureRules.TIME_COMES_FROM_INJECTED_CLOCK, "Instant.now()", HoldWithSystemClock.class);
     }
 
     @Test
-    void relogioDoSistemaNaConfiguracaoPassa() {
+    void systemClockInConfigPasses() {
         assertPasses(ArchitectureRules.TIME_COMES_FROM_INJECTED_CLOCK, ClockConfig.class);
     }
 
     @Test
-    void moduloUsandoApiDeOutroPassa() {
+    void moduleUsingAnotherModulesApiPasses() {
         assertPasses(ArchitectureRules.modulesTalkOnlyThroughApi(MODULES_ROOT), UsesCheckoutApi.class);
     }
 
     @Test
-    void moduloUsandoInteriorDeOutroFalha() {
+    void moduleUsingAnotherModulesInternalsFails() {
         assertFails(ArchitectureRules.modulesTalkOnlyThroughApi(MODULES_ROOT), "checkout.domain.Order",
                 UsesCheckoutInternals.class);
     }
