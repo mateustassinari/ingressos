@@ -1,10 +1,10 @@
-package br.com.ingressos.inventory;
+package br.com.ingressos.principal;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 
 @SpringBootTest
-class InventoryApplicationTests {
+class PrincipalApplicationIT {
 
     @Test
     void contextLoads() {
