@@ -16,7 +16,7 @@ class ContainersIT {
     static PostgreSQLContainer postgres = Containers.postgres();
 
     @Test
-    void postgresRespondeNaVersaoDoCompose() throws Exception {
+    void postgresAnswersWithComposeVersion() throws Exception {
         try (var connection = DriverManager.getConnection(
                 postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
              var result = connection.createStatement().executeQuery("SHOW server_version")) {

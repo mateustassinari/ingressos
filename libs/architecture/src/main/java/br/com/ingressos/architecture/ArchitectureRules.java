@@ -46,19 +46,23 @@ public final class ArchitectureRules {
     /** Raiz dos módulos do monolito modular (catálogo, checkout, pagamento...). */
     public static final String PRINCIPAL_ROOT = "br.com.ingressos.principal";
 
+    /** Tipos de valor compartilhados (Money, ids): Java puro, liberados para o domínio. */
+    public static final String SHARED = "br.com.ingressos.shared..";
+
     private ArchitectureRules() {
     }
 
     /**
      * O domínio é Java puro: não conhece Spring, JPA, Kafka nem as camadas de fora.
+     * Pode usar a lib shared, que também é Java puro.
      * Assim as regras de negócio são testadas sem subir nada e não mudam quando o framework muda.
      */
     @ArchTest
     public static final ArchRule DOMAIN_IS_PLAIN_JAVA = classes()
             .that().resideInAPackage("..domain..")
             .should().onlyDependOnClassesThat()
-            .resideInAnyPackage("java..", "org.jspecify..", "..domain..")
-            .as("o domínio depende só de Java, de anotações de nulidade e do próprio domínio")
+            .resideInAnyPackage("java..", "org.jspecify..", "..domain..", SHARED)
+            .as("o domínio depende só de Java, de anotações de nulidade, do shared e do próprio domínio")
             .allowEmptyShould(true);
 
     /** Os casos de uso falam com a borda só por portas: nunca conhecem um adaptador ou a configuração. */
