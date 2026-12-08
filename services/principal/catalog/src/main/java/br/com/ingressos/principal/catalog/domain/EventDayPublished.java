@@ -8,7 +8,7 @@ import java.util.List;
  * o Inventário e a Fila montam o estoque e a sala a partir dele, sem consultar o catálogo.
  */
 public record EventDayPublished(EventDayId eventDayId, EventId eventId, Instant startsAt, SaleSchedule schedule,
-        List<Section> sections) {
+        List<Section> sections) implements CatalogDomainEvent {
 
     public EventDayPublished {
         sections = List.copyOf(sections);

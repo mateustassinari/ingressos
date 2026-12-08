@@ -8,4 +8,11 @@ plugins {
 dependencies {
     // api: Money e OrganizationId aparecem nos tipos públicos do catálogo.
     api(project(":libs:shared"))
+
+    implementation(libs.spring.boot.starter.webmvc)
+    implementation(libs.spring.boot.starter.validation)
+    implementation(libs.spring.boot.starter.data.jpa)
+    // Migrações do schema catalog, em src/main/resources/db/migration/catalog.
+    implementation(libs.spring.boot.starter.flyway)
+    implementation(libs.flyway.database.postgresql)
 }

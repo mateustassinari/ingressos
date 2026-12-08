@@ -78,6 +78,9 @@ tasks.withType<JavaCompile>().configureEach {
         check("NullAway", CheckSeverity.ERROR)
         option("NullAway:AnnotatedPackages", "br.com.ingressos")
         option("NullAway:JSpecifyMode", "true")
+        // Entidades JPA têm construtor vazio obrigatório e campos preenchidos pelo Hibernate:
+        // ficam fora da análise. O domínio, que é onde a nulidade importa, continua checado.
+        option("NullAway:ExcludedClassAnnotations", "jakarta.persistence.Entity,jakarta.persistence.Embeddable")
     }
 }
 

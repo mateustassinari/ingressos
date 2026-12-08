@@ -41,6 +41,11 @@ public record Money(long cents) implements Comparable<Money> {
         return cents > other.cents;
     }
 
+    /** Valor em reais com duas casas e ponto decimal ("150.00"), para APIs e arquivos. */
+    public String toPlainString() {
+        return BigDecimal.valueOf(cents, 2).toPlainString();
+    }
+
     @Override
     public int compareTo(Money other) {
         return Long.compare(cents, other.cents);
