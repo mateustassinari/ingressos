@@ -1,3 +1,22 @@
 spring:
   application:
     name: inventory
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    # Valores para a máquina local (infra/compose.yaml); em outro ambiente, vêm das variáveis.
+    url: ${INVENTORY_DB_URL:jdbc:postgresql://localhost:5433/inventory}
+    username: ${INVENTORY_DB_USER:ingressos}
+    password: ${INVENTORY_DB_PASSWORD:local-dev}
+  mvc:
+    problemdetails:
+      enabled: true
+
+inventory:
+  hold:
+    # Prazo normal da reserva, para quem ainda não pediu para pagar.
+    duration: PT10M
+  reservation:
+    # Única estratégia disponível por enquanto; a correta chega no próximo PR e passa a ser a padrão.
+    strategy: naive
