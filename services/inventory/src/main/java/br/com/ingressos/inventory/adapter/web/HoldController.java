@@ -1,8 +1,10 @@
 package br.com.ingressos.inventory.adapter.web;
 
+import br.com.ingressos.inventory.application.IdempotencyKey;
 import br.com.ingressos.inventory.application.ReservationService;
 import br.com.ingressos.inventory.domain.EventDayId;
 import br.com.ingressos.inventory.domain.Hold;
+import br.com.ingressos.inventory.domain.HoldId;
 import br.com.ingressos.inventory.domain.SeatLabel;
 import br.com.ingressos.inventory.domain.SeatRequest;
 import jakarta.validation.Valid;
@@ -14,6 +16,7 @@ import java.util.List;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -25,6 +28,9 @@ import org.springframework.web.bind.annotation.RestController;
 class HoldController {
 
     static final String TOKEN_HEADER = "X-Admission-Token";
+    static final String IDEMPOTENCY_HEADER = "Idempotency-Key";
+    /** Presente na resposta quando ela veio de uma repetição com a mesma Idempotency-Key. */
+    static final String REPLAYED_HEADER = "Idempotent-Replayed";
 
     private final ReservationService reservations;
 
@@ -32,14 +38,33 @@ class HoldController {
         this.reservations = reservations;
     }
 
+    /**
+     * Reserva. A {@code Idempotency-Key} é obrigatória: no pico, o app repete o pedido quando a
+     * resposta demora, e a repetição precisa devolver a mesma reserva.
+     */
     @PostMapping("/event-days/{eventDayId}/holds")
     ResponseEntity<HoldResponse> reserve(@PathVariable UUID eventDayId,
             @RequestHeader(name = TOKEN_HEADER, required = false) @Nullable String token,
+            @RequestHeader(name = IDEMPOTENCY_HEADER) String idempotencyKey,
             @Valid @RequestBody HoldRequest body) {
         var request = new SeatRequest(new EventDayId(eventDayId), body.section(),
                 body.seats().stream().map(SeatLabel::parse).toList());
-        Hold hold = reservations.reserve(token == null ? "" : token, request);
-        return ResponseEntity.created(URI.create("/holds/" + hold.id().value())).body(HoldResponse.from(hold));
+        var reservation = reservations.reserve(token == null ? "" : token, new IdempotencyKey(idempotencyKey),
+                request);
+        Hold hold = reservation.hold();
+        var response = ResponseEntity.created(URI.create("/holds/" + hold.id().value()));
+        if (reservation.replayed()) {
+            response.header(REPLAYED_HEADER, "true");
+        }
+        return response.body(HoldResponse.from(hold));
+    }
+
+    /** O comprador desiste da reserva; os assentos voltam ao estoque na hora. Repetir é inofensivo. */
+    @DeleteMapping("/holds/{holdId}")
+    ResponseEntity<Void> release(@PathVariable UUID holdId,
+            @RequestHeader(name = TOKEN_HEADER, required = false) @Nullable String token) {
+        reservations.release(token == null ? "" : token, new HoldId(holdId));
+        return ResponseEntity.noContent().build();
     }
 
     record HoldRequest(@NotBlank String section, @NotEmpty List<String> seats) {
@@ -47,14 +72,14 @@ class HoldController {
 
     /** {@code partial} avisa que nem todos os pedidos vieram: o comprador decide se segue ou libera. */
     record HoldResponse(UUID holdId, String section, List<String> requested, List<String> obtained,
-            boolean partial, String lockedPrice, String total, Instant expiresAt) {
+            boolean partial, String lockedPrice, String total, Instant expiresAt, String status) {
 
         static HoldResponse from(Hold hold) {
             return new HoldResponse(hold.id().value(), hold.request().section(),
                     hold.request().seats().stream().map(SeatLabel::toString).toList(),
                     hold.obtained().stream().map(SeatLabel::toString).toList(),
                     hold.isPartial(), hold.lockedPrice().toPlainString(), hold.total().toPlainString(),
-                    hold.expiresAt());
+                    hold.expiresAt(), hold.status().name());
         }
     }
 }

@@ -9,11 +9,15 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 
-/** Aplicação inteira, MockMvc e Postgres num container; o contexto é reaproveitado entre as classes. */
+/**
+ * Aplicação inteira, MockMvc e Postgres num container; o contexto é reaproveitado entre as classes.
+ * O relógio é o {@link MutableClock}, e a expiração agendada fica desligada: os testes a chamam
+ * quando querem.
+ */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
-@SpringBootTest
+@SpringBootTest(properties = "inventory.hold.expiration.enabled=false")
 @AutoConfigureMockMvc
-@Import(PostgresTestConfiguration.class)
+@Import({PostgresTestConfiguration.class, TestClockConfiguration.class})
 public @interface InventoryIntegrationTest {
 }

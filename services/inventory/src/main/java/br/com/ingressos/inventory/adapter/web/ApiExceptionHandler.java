@@ -1,5 +1,7 @@
 package br.com.ingressos.inventory.adapter.web;
 
+import br.com.ingressos.inventory.application.HoldNotFoundException;
+import br.com.ingressos.inventory.application.IdempotencyKeyReusedException;
 import br.com.ingressos.inventory.application.InvalidAdmissionTokenException;
 import br.com.ingressos.inventory.application.NoSeatAvailableException;
 import br.com.ingressos.shared.DomainRuleViolation;
@@ -28,6 +30,16 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(NoSeatAvailableException.class)
     ProblemDetail noSeat(NoSeatAvailableException e) {
         return problem(HttpStatus.CONFLICT, "Assentos indisponíveis", e.getMessage());
+    }
+
+    @ExceptionHandler(IdempotencyKeyReusedException.class)
+    ProblemDetail keyReused(IdempotencyKeyReusedException e) {
+        return problem(HttpStatus.UNPROCESSABLE_CONTENT, "Idempotency-Key reutilizada", e.getMessage());
+    }
+
+    @ExceptionHandler(HoldNotFoundException.class)
+    ProblemDetail holdNotFound(HoldNotFoundException e) {
+        return problem(HttpStatus.NOT_FOUND, "Reserva não encontrada", e.getMessage());
     }
 
     private static ProblemDetail problem(HttpStatus status, String title, @Nullable String detail) {

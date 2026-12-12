@@ -2,51 +2,128 @@ package br.com.ingressos.inventory.application;
 
 import br.com.ingressos.inventory.domain.BuyerId;
 import br.com.ingressos.inventory.domain.Hold;
+import br.com.ingressos.inventory.domain.HoldCreated;
 import br.com.ingressos.inventory.domain.HoldId;
+import br.com.ingressos.inventory.domain.HoldReleased;
 import br.com.ingressos.inventory.domain.HoldStatus;
+import br.com.ingressos.inventory.domain.SeatLabel;
 import br.com.ingressos.inventory.domain.SeatRequest;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HexFormat;
+import java.util.Optional;
+import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Reservar assentos: o caminho quente do pico. O comprador chega aqui direto, com o token da fila;
- * o principal não participa.
+ * Reservar e liberar assentos: o caminho quente do pico. O comprador chega aqui direto, com o token
+ * da fila; o principal não participa.
  */
 @Service
 public class ReservationService {
 
     private final AdmissionTokenVerifier tokens;
     private final SeatReservations reservations;
+    private final IdempotencyKeys idempotencyKeys;
+    private final Holds holds;
+    private final InventoryEventPublisher events;
     private final Clock clock;
     private final Duration holdDuration;
 
-    public ReservationService(AdmissionTokenVerifier tokens, SeatReservations reservations, Clock clock,
+    public ReservationService(AdmissionTokenVerifier tokens, SeatReservations reservations,
+            IdempotencyKeys idempotencyKeys, Holds holds, InventoryEventPublisher events, Clock clock,
             @Value("${inventory.hold.duration}") Duration holdDuration) {
         this.tokens = tokens;
         this.reservations = reservations;
+        this.idempotencyKeys = idempotencyKeys;
+        this.holds = holds;
+        this.events = events;
         this.clock = clock;
         this.holdDuration = holdDuration;
     }
 
     /**
-     * Uma transação por pedido. Se nenhum assento for obtido, a exceção desfaz a reserva gravada
-     * pela estratégia, e nada fica no banco.
+     * Uma transação por pedido. Se nenhum assento for obtido, a exceção desfaz tudo, inclusive o
+     * registro da Idempotency-Key: uma nova tentativa com a mesma chave tenta reservar de novo.
+     *
+     * <p>Se a chave já foi usada com o mesmo pedido, devolve a reserva que ela gerou, sem reservar
+     * de novo. É o caso do app que não recebeu a resposta (timeout) e repetiu o pedido: sem isso, a
+     * repetição encontraria os assentos ocupados pela primeira tentativa e diria "indisponível".
      */
     @Transactional
-    public Hold reserve(String admissionToken, SeatRequest request) {
+    public Reservation reserve(String admissionToken, IdempotencyKey key, SeatRequest request) {
         BuyerId buyer = tokens.verify(admissionToken);
-        HoldId holdId = HoldId.random();
-        Instant expiresAt = clock.instant().plus(holdDuration);
+        String fingerprint = fingerprint(request);
+        Instant now = clock.instant();
 
+        Optional<IdempotencyKeys.Claim> previous = idempotencyKeys.claim(buyer, key, fingerprint, now);
+        if (previous.isPresent()) {
+            return replay(previous.get(), fingerprint);
+        }
+
+        HoldId holdId = HoldId.random();
+        Instant expiresAt = now.plus(holdDuration);
         SeatReservations.Outcome outcome = reservations.reserve(holdId, buyer, request, expiresAt);
         if (outcome.obtained().isEmpty()) {
             throw new NoSeatAvailableException("Nenhum dos assentos pedidos está livre");
         }
-        return new Hold(holdId, buyer, request, outcome.obtained(), outcome.lockedPrice(), expiresAt,
+        idempotencyKeys.attach(buyer, key, holdId);
+
+        var hold = new Hold(holdId, buyer, request, outcome.obtained(), outcome.lockedPrice(), expiresAt,
                 HoldStatus.ACTIVE);
+        events.publish(HoldCreated.of(hold));
+        return new Reservation(hold, false);
+    }
+
+    /**
+     * O comprador desiste: os assentos voltam ao estoque na hora (ADR 2). Repetir é inofensivo,
+     * e liberar uma reserva que já expirou também.
+     */
+    @Transactional
+    public void release(String admissionToken, HoldId holdId) {
+        BuyerId buyer = tokens.verify(admissionToken);
+        switch (reservations.release(holdId, buyer)) {
+            case RELEASED -> events.publish(new HoldReleased(holdId, HoldReleased.Reason.BUYER_GAVE_UP));
+            case ALREADY_ENDED -> {
+                // Já liberada ou expirada: nada a fazer.
+            }
+            case NOT_FOUND -> throw new HoldNotFoundException("Reserva não encontrada");
+        }
+    }
+
+    private Reservation replay(IdempotencyKeys.Claim previous, String fingerprint) {
+        if (!previous.fingerprint().equals(fingerprint)) {
+            throw new IdempotencyKeyReusedException(
+                    "Esta Idempotency-Key já foi usada com outro pedido; gere uma chave nova para um pedido novo");
+        }
+        HoldId holdId = previous.holdId();
+        if (holdId == null) {
+            throw new IllegalStateException("Idempotency-Key gravada sem reserva");
+        }
+        Hold hold = holds.find(holdId)
+                .orElseThrow(() -> new IllegalStateException("Idempotency-Key aponta para reserva inexistente"));
+        return new Reservation(hold, true);
+    }
+
+    /** SHA-256 do pedido: sessão, setor e assentos em ordem. Mesmo pedido, mesmo hash. */
+    static String fingerprint(SeatRequest request) {
+        String seats = request.seats().stream().sorted().map(SeatLabel::toString).collect(Collectors.joining(","));
+        String canonical = request.eventDayId().value() + "|" + request.section() + "|" + seats;
+        try {
+            byte[] hash = MessageDigest.getInstance("SHA-256").digest(canonical.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(hash);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("Toda JVM tem SHA-256", e);
+        }
+    }
+
+    /** A reserva e se ela veio de uma repetição com a mesma Idempotency-Key. */
+    public record Reservation(Hold hold, boolean replayed) {
     }
 }

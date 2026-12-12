@@ -48,7 +48,7 @@ Chave: id da sessão (mantém a ordem das mudanças de estoque de uma sessão).
 | ReservaAguardandoConfirmacao | `HoldAwaitingConfirmation` | O Checkout iniciou a confirmação (pagamento em curso) | — |
 | ReservaConfirmada | `HoldConfirmed` | Pagamento confirmado; assentos vendidos | Suporte |
 | ReservaExpirada | `HoldExpired` | Prazo venceu (ou recusa do PSP, ou prazo longo) | Fila (projeção), Checkout |
-| ReservaLiberada | `HoldReleased` | O Checkout mandou liberar; leva o motivo (`PAYMENT_FAILED`, `COOLING_OFF`) | Fila (projeção), Suporte |
+| ReservaLiberada | `HoldReleased` | O comprador desistiu ou o Checkout mandou liberar; leva o motivo (`BUYER_GAVE_UP`, `PAYMENT_FAILED`, `COOLING_OFF`) | Fila (projeção), Suporte |
 | LoteVirou | `PriceTierAdvanced` | A reserva que pegou a última vaga do lote fez o próximo valer | Suporte |
 | SetorEsgotou | `SectionSoldOut` | Não há mais vaga livre no setor | Fila (projeção) |
 | VagasDevolvidas | `InventoryReturned` | Vagas voltaram ao estoque ou ficaram retidas para reabertura | Fila (projeção, reabertura) |
