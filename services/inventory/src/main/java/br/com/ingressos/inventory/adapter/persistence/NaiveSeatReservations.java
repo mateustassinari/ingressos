@@ -7,7 +7,6 @@ import br.com.ingressos.inventory.domain.SeatLabel;
 import br.com.ingressos.inventory.domain.SeatRequest;
 import br.com.ingressos.shared.DomainRuleViolation;
 import br.com.ingressos.shared.Money;
-import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -26,27 +25,18 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 public class NaiveSeatReservations implements SeatReservations {
 
     private final JdbcClient jdbc;
+    private final JdbcHolds holds;
 
-    public NaiveSeatReservations(JdbcClient jdbc) {
+    public NaiveSeatReservations(JdbcClient jdbc, JdbcHolds holds) {
         this.jdbc = jdbc;
+        this.holds = holds;
     }
 
     @Override
     public Outcome reserve(HoldId holdId, BuyerId buyer, SeatRequest request, Instant expiresAt) {
         UUID eventDay = request.eventDayId().value();
-        Money price = currentPrice(eventDay, request.section());
-
-        jdbc.sql("""
-                INSERT INTO hold (id, event_day_id, section, buyer_id, locked_price_cents, expires_at, status)
-                VALUES (:id, :eventDay, :section, :buyer, :price, :expiresAt, 'ACTIVE')
-                """)
-                .param("id", holdId.value())
-                .param("eventDay", eventDay)
-                .param("section", request.section())
-                .param("buyer", buyer.value())
-                .param("price", price.cents())
-                .param("expiresAt", Timestamp.from(expiresAt))
-                .update();
+        Money price = holds.currentPrice(request);
+        holds.insert(holdId, buyer, request, price, expiresAt);
 
         List<SeatLabel> obtained = new ArrayList<>();
         for (SeatLabel label : request.seats()) {
@@ -66,30 +56,22 @@ public class NaiveSeatReservations implements SeatReservations {
             if (seat.status().equals("FREE")) {
                 // Ingênuo: grava sem conferir de novo se o assento continua livre.
                 jdbc.sql("UPDATE seat SET status = 'HELD' WHERE id = :id").param("id", seat.id()).update();
-                jdbc.sql("INSERT INTO hold_seat (hold_id, seat_id) VALUES (:hold, :seat)")
-                        .param("hold", holdId.value())
-                        .param("seat", seat.id())
-                        .update();
+                holds.addSeat(holdId, seat.id());
                 obtained.add(label);
             }
         }
         return new Outcome(obtained, price);
     }
 
-    /** Preço do lote vigente do setor numerado; é o que fica travado na reserva. */
-    private Money currentPrice(UUID eventDay, String section) {
-        return jdbc.sql("""
-                SELECT t.price_cents FROM section s
-                JOIN price_tier t ON t.event_day_id = s.event_day_id AND t.section = s.name
-                                 AND t.position = s.current_tier
-                WHERE s.event_day_id = :eventDay AND s.name = :section AND s.mode = 'RESERVED_SEATING'
-                """)
-                .param("eventDay", eventDay)
-                .param("section", section)
-                .query(Long.class)
-                .optional()
-                .map(Money::ofCents)
-                .orElseThrow(() -> new DomainRuleViolation("Não existe setor numerado " + section + " nesta sessão"));
+    /** Liberar e expirar são iguais às da estratégia correta: o defeito ingênuo está só em reservar. */
+    @Override
+    public Release release(HoldId holdId, BuyerId buyer) {
+        return holds.release(holdId, buyer);
+    }
+
+    @Override
+    public List<HoldId> expireDue(Instant now, int limit) {
+        return holds.expireDue(now, limit);
     }
 
     private record SeatRow(UUID id, String status) {
