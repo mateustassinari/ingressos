@@ -24,6 +24,7 @@ include(
     "services:principal",
     "services:principal:catalog",
     "libs:architecture",
+    "libs:outbox",
     "libs:shared",
     "libs:testing",
 )

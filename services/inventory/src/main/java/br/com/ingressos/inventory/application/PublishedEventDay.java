@@ -7,7 +7,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * O snapshot da sessão publicada pelo catálogo, do jeito que o Inventário precisa dele.
- * Hoje chega pelos testes; com a mensageria, chega pelo evento {@code EventDayPublished}.
+ * Chega pelo evento {@code EventDayPublished}, publicado pelo catálogo.
  */
 public record PublishedEventDay(EventDayId eventDayId, List<Section> sections) {
 

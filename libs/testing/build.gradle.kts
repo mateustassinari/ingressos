@@ -7,6 +7,7 @@ plugins {
 dependencies {
     // api: quem usa libs/testing também enxerga o Testcontainers e o apoio do Spring.
     api(libs.testcontainers.postgresql)
+    api(libs.testcontainers.redpanda)
     api(libs.testcontainers.junit.jupiter)
     api(libs.spring.boot.testcontainers)
     api(libs.spring.boot.test)
