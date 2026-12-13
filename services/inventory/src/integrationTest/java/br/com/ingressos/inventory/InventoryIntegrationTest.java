@@ -1,6 +1,7 @@
 package br.com.ingressos.inventory;
 
 import br.com.ingressos.testing.PostgresTestConfiguration;
+import br.com.ingressos.testing.RedpandaTestConfiguration;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -10,7 +11,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 
 /**
- * Aplicação inteira, MockMvc e Postgres num container; o contexto é reaproveitado entre as classes.
+ * Aplicação inteira, MockMvc, Postgres e Redpanda em containers; o contexto é reaproveitado entre as classes.
  * O relógio é o {@link MutableClock}, e a expiração agendada fica desligada: os testes a chamam
  * quando querem.
  */
@@ -18,6 +19,6 @@ import org.springframework.context.annotation.Import;
 @Retention(RetentionPolicy.RUNTIME)
 @SpringBootTest(properties = "inventory.hold.expiration.enabled=false")
 @AutoConfigureMockMvc
-@Import({PostgresTestConfiguration.class, TestClockConfiguration.class})
+@Import({PostgresTestConfiguration.class, RedpandaTestConfiguration.class, TestClockConfiguration.class})
 public @interface InventoryIntegrationTest {
 }

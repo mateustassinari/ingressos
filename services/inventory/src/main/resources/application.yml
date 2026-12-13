@@ -9,6 +9,15 @@ spring:
     url: ${INVENTORY_DB_URL:jdbc:postgresql://localhost:5433/inventory}
     username: ${INVENTORY_DB_USER:ingressos}
     password: ${INVENTORY_DB_PASSWORD:local-dev}
+  kafka:
+    # Redpanda local (infra/compose.yaml); em outro ambiente, vem da variável.
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:19092}
+    consumer:
+      # Um consumidor novo lê o tópico desde o começo: nenhuma sessão publicada antes fica sem estoque.
+      auto-offset-reset: earliest
+    producer:
+      # Usado só para a DLQ; o broker confirma depois de gravar em todas as réplicas.
+      acks: all
   mvc:
     problemdetails:
       enabled: true

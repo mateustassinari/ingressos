@@ -31,5 +31,31 @@ services:
       timeout: 3s
       retries: 10
 
+  redpanda:
+    # Eventos de domínio (ADR 12). Mesma imagem dos testes de integração (libs/testing).
+    image: redpandadata/redpanda:v26.2.8
+    # Modo de desenvolvimento: 1 núcleo, memória limitada, sem as checagens de produção.
+    command:
+      - redpanda
+      - start
+      - --mode=dev-container
+      - --smp=1
+      - --memory=512M
+      - --overprovisioned
+      - --kafka-addr=internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr=internal://redpanda:9092,external://localhost:19092
+    ports:
+      # Os serviços rodando na máquina falam com o Redpanda pela 19092.
+      - "127.0.0.1:${REDPANDA_PORT:-19092}:19092"
+    volumes:
+      - redpanda-data:/var/lib/redpanda/data
+    mem_limit: 768m
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health | grep -E 'Healthy:.+true'"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
 volumes:
   postgres-data:
+  redpanda-data:

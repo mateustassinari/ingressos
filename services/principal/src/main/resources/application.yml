@@ -17,9 +17,23 @@ spring:
       # O Flyway cria as tabelas; o Hibernate só confere se as entidades batem com elas.
       ddl-auto: validate
   flyway:
-    # Por enquanto só o catálogo tem tabelas. Cada módulo tem schema e pasta de migrações próprios.
-    schemas: catalog
-    locations: classpath:db/migration/catalog
+    # Cada módulo tem schema e pasta de migrações próprios; messaging guarda o outbox do serviço.
+    # O histórico de migrações fica no primeiro schema da lista.
+    schemas: catalog,messaging
+    locations: classpath:db/migration/catalog,classpath:db/migration/messaging
+  kafka:
+    # Redpanda local (infra/compose.yaml); em outro ambiente, vem da variável.
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:19092}
+    producer:
+      # O broker só confirma depois de gravar em todas as réplicas.
+      acks: all
   mvc:
     problemdetails:
       enabled: true
+
+messaging:
+  outbox:
+    publishing:
+      enabled: true
+      # Um evento leva, no máximo, este tempo para sair do banco.
+      interval: PT0.5S

@@ -15,4 +15,4 @@ Cada decisão importante fica registrada num ADR (*Architecture Decision Record*
 | 9 | Revenda oficial como evolução | Prevista | — |
 | 10 | Pausa da fila quando o PSP cai | Prevista | — |
 | 11 | [Spring Boot 4.2, com a versão num lugar só](0011-spring-boot-4-2.md) | Aceita | 28/11/2026 |
-| 12 | Redpanda para eventos e SQS para tarefas | Prevista | — |
+| 12 | [Redpanda para eventos e SQS para tarefas](0012-redpanda-eventos-sqs-tarefas.md) | Aceita | 12/12/2026 |

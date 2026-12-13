@@ -8,6 +8,8 @@ plugins {
 dependencies {
     // api: Money e OrganizationId aparecem nos tipos públicos do catálogo.
     api(project(":libs:shared"))
+    // Eventos do catálogo saem pelo outbox (ADR 12).
+    implementation(project(":libs:outbox"))
 
     implementation(libs.spring.boot.starter.webmvc)
     implementation(libs.spring.boot.starter.validation)
