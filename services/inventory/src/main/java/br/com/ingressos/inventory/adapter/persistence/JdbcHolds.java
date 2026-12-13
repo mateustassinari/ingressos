@@ -1,6 +1,7 @@
 package br.com.ingressos.inventory.adapter.persistence;
 
 import br.com.ingressos.inventory.application.Holds;
+import br.com.ingressos.inventory.application.SeatReservations.EndedHold;
 import br.com.ingressos.inventory.application.SeatReservations.Release;
 import br.com.ingressos.inventory.domain.BuyerId;
 import br.com.ingressos.inventory.domain.EventDayId;
@@ -94,48 +95,103 @@ public class JdbcHolds implements Holds {
             freeSeats(List.of(holdId.value()));
             return Release.RELEASED;
         }
-        boolean owned = jdbc.sql("SELECT EXISTS (SELECT 1 FROM hold WHERE id = :id AND buyer_id = :buyer)")
+        return jdbc.sql("SELECT status FROM hold WHERE id = :id AND buyer_id = :buyer")
                 .param("id", holdId.value())
                 .param("buyer", buyer.value())
-                .query(Boolean.class)
-                .single();
-        return owned ? Release.ALREADY_ENDED : Release.NOT_FOUND;
+                .query(String.class)
+                .optional()
+                .map(status -> switch (HoldStatus.valueOf(status)) {
+                    case AWAITING_CONFIRMATION, CONFIRMED -> Release.IN_CHECKOUT;
+                    default -> Release.ALREADY_ENDED;
+                })
+                .orElse(Release.NOT_FOUND);
+    }
+
+    /** Ativa e ainda no prazo normal: passa a aguardar confirmação, com o prazo longo. */
+    boolean startConfirmation(HoldId holdId, Instant now, Instant deadline) {
+        return jdbc.sql("""
+                UPDATE hold SET status = 'AWAITING_CONFIRMATION', expires_at = :deadline
+                WHERE id = :id AND status = 'ACTIVE' AND expires_at > :now
+                """)
+                .param("id", holdId.value())
+                .param("now", Timestamp.from(now))
+                .param("deadline", Timestamp.from(deadline))
+                .update() == 1;
+    }
+
+    /**
+     * Aguardando confirmação e ainda no prazo longo: confirma e vende os assentos. O {@code UPDATE}
+     * condicional decide sozinho a corrida com a expiração e com a liberação: só um dos três muda a linha.
+     */
+    boolean confirm(HoldId holdId, Instant now) {
+        int changed = jdbc.sql("""
+                UPDATE hold SET status = 'CONFIRMED'
+                WHERE id = :id AND status = 'AWAITING_CONFIRMATION' AND expires_at > :now
+                """)
+                .param("id", holdId.value())
+                .param("now", Timestamp.from(now))
+                .update();
+        if (changed == 1) {
+            setSeats(List.of(holdId.value()), "SOLD");
+        }
+        return changed == 1;
+    }
+
+    /** Ativa ou aguardando confirmação: libera e devolve os assentos. */
+    boolean releaseForCheckout(HoldId holdId) {
+        int changed = jdbc.sql("""
+                UPDATE hold SET status = 'RELEASED'
+                WHERE id = :id AND status IN ('ACTIVE', 'AWAITING_CONFIRMATION')
+                """)
+                .param("id", holdId.value())
+                .update();
+        if (changed == 1) {
+            freeSeats(List.of(holdId.value()));
+        }
+        return changed == 1;
     }
 
     /**
      * Expira um lote de reservas vencidas. {@code SKIP LOCKED} pula as que outra transação está
      * mexendo (uma liberação, ou a expiração rodando em outra instância): ficam para a próxima rodada.
      */
-    List<HoldId> expireDue(Instant now, int limit) {
-        List<UUID> expired = jdbc.sql("""
+    List<EndedHold> expireDue(Instant now, int limit) {
+        List<EndedHold> expired = jdbc.sql("""
                 UPDATE hold SET status = 'EXPIRED'
                 WHERE id IN (SELECT id FROM hold
-                             WHERE status = 'ACTIVE' AND expires_at <= :now
+                             WHERE status IN ('ACTIVE', 'AWAITING_CONFIRMATION') AND expires_at <= :now
                              ORDER BY expires_at
                              LIMIT :limit
                              FOR UPDATE SKIP LOCKED)
-                RETURNING id
+                RETURNING id, event_day_id
                 """)
                 .param("now", Timestamp.from(now))
                 .param("limit", limit)
-                .query((rs, n) -> rs.getObject("id", UUID.class))
+                .query((rs, n) -> new EndedHold(new HoldId(rs.getObject("id", UUID.class)),
+                        new EventDayId(rs.getObject("event_day_id", UUID.class))))
                 .list();
         if (!expired.isEmpty()) {
-            freeSeats(expired);
+            freeSeats(expired.stream().map(hold -> hold.holdId().value()).toList());
         }
-        return expired.stream().map(HoldId::new).toList();
+        return expired;
     }
 
     /** Devolve ao estoque os assentos das reservas, travando-os na ordem de sempre. */
     private void freeSeats(List<UUID> holdIds) {
+        setSeats(holdIds, "FREE");
+    }
+
+    /** Muda o status dos assentos das reservas, travando-os na ordem de sempre. */
+    private void setSeats(List<UUID> holdIds, String status) {
         jdbc.sql("""
-                UPDATE seat SET status = 'FREE'
+                UPDATE seat SET status = :status
                 WHERE id IN (SELECT s.id FROM seat s
                              JOIN hold_seat hs ON hs.seat_id = s.id
                              WHERE hs.hold_id IN (:holds)
                              ORDER BY s.section, s.row_label, s.number
                              FOR UPDATE OF s)
                 """)
+                .param("status", status)
                 .param("holds", holdIds)
                 .update();
     }

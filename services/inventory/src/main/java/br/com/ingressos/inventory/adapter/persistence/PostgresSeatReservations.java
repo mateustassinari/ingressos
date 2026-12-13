@@ -88,8 +88,23 @@ public class PostgresSeatReservations implements SeatReservations {
     }
 
     @Override
-    public List<HoldId> expireDue(Instant now, int limit) {
+    public List<EndedHold> expireDue(Instant now, int limit) {
         return holds.expireDue(now, limit);
+    }
+
+    @Override
+    public boolean startConfirmation(HoldId holdId, Instant now, Instant deadline) {
+        return holds.startConfirmation(holdId, now, deadline);
+    }
+
+    @Override
+    public boolean confirm(HoldId holdId, Instant now) {
+        return holds.confirm(holdId, now);
+    }
+
+    @Override
+    public boolean releaseForCheckout(HoldId holdId) {
+        return holds.releaseForCheckout(holdId);
     }
 
     private static JdbcClient.StatementSpec bind(JdbcClient.StatementSpec statement, SeatRequest request) {

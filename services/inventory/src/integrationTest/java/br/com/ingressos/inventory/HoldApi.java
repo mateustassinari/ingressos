@@ -39,6 +39,22 @@ final class HoldApi {
                 .exchange();
     }
 
+    /** O Checkout inicia a confirmação, em nome do comprador. */
+    MvcTestResult startConfirmation(UUID holdId, UUID buyer) {
+        return mvc.post().uri("/internal/holds/" + holdId + "/confirmation-start")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"buyerId\": \"" + buyer + "\"}")
+                .exchange();
+    }
+
+    MvcTestResult confirm(UUID holdId) {
+        return mvc.post().uri("/internal/holds/" + holdId + "/confirmation").exchange();
+    }
+
+    MvcTestResult paymentFailure(UUID holdId) {
+        return mvc.post().uri("/internal/holds/" + holdId + "/payment-failure").exchange();
+    }
+
     static String body(MvcTestResult result) {
         try {
             return result.getResponse().getContentAsString(StandardCharsets.UTF_8);

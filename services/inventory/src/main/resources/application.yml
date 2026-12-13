@@ -26,6 +26,8 @@ inventory:
   hold:
     # Prazo normal da reserva, para quem ainda não pediu para pagar.
     duration: PT10M
+    # Prazo longo: depois que o Checkout inicia o pagamento, a reserva só vence aqui (ADR 3).
+    confirmation-duration: PT2H
     expiration:
       # De quanto em quanto tempo as reservas vencidas são expiradas: um assento fica preso, no máximo,
       # este tempo depois de a reserva vencer.
@@ -34,3 +36,10 @@ inventory:
   reservation:
     # postgres: a estratégia correta. naive: a ingênua, que duplica assentos, só para comparação.
     strategy: postgres
+
+messaging:
+  outbox:
+    publishing:
+      enabled: true
+      # Um evento leva, no máximo, este tempo para sair do banco.
+      interval: PT0.5S

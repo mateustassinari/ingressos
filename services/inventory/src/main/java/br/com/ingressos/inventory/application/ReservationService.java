@@ -83,16 +83,23 @@ public class ReservationService {
 
     /**
      * O comprador desiste: os assentos voltam ao estoque na hora (ADR 2). Repetir é inofensivo,
-     * e liberar uma reserva que já expirou também.
+     * e liberar uma reserva que já expirou também. Com o pagamento em andamento, não: quem decide o
+     * destino da reserva, a partir daí, é o Checkout.
      */
     @Transactional
     public void release(String admissionToken, HoldId holdId) {
         BuyerId buyer = tokens.verify(admissionToken);
         switch (reservations.release(holdId, buyer)) {
-            case RELEASED -> events.publish(new HoldReleased(holdId, HoldReleased.Reason.BUYER_GAVE_UP));
+            case RELEASED -> {
+                Hold hold = holds.find(holdId).orElseThrow();
+                events.publish(new HoldReleased(holdId, hold.request().eventDayId(),
+                        HoldReleased.Reason.BUYER_GAVE_UP));
+            }
             case ALREADY_ENDED -> {
                 // Já liberada ou expirada: nada a fazer.
             }
+            case IN_CHECKOUT -> throw new HoldNotReleasableException(
+                    "O pagamento desta reserva está em andamento ou já foi confirmado");
             case NOT_FOUND -> throw new HoldNotFoundException("Reserva não encontrada");
         }
     }

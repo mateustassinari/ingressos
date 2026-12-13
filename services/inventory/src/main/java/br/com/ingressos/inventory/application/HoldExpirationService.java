@@ -1,7 +1,6 @@
 package br.com.ingressos.inventory.application;
 
 import br.com.ingressos.inventory.domain.HoldExpired;
-import br.com.ingressos.inventory.domain.HoldId;
 import java.time.Clock;
 import java.util.List;
 import org.springframework.stereotype.Service;
@@ -39,10 +38,10 @@ public class HoldExpirationService {
         int total = 0;
         int batch;
         do {
-            List<HoldId> expired = transactions.execute(status -> {
-                List<HoldId> ids = reservations.expireDue(clock.instant(), BATCH_SIZE);
-                ids.forEach(id -> events.publish(new HoldExpired(id)));
-                return ids;
+            List<SeatReservations.EndedHold> expired = transactions.execute(status -> {
+                List<SeatReservations.EndedHold> ended = reservations.expireDue(clock.instant(), BATCH_SIZE);
+                ended.forEach(hold -> events.publish(new HoldExpired(hold.holdId(), hold.eventDayId())));
+                return ended;
             });
             batch = expired == null ? 0 : expired.size();
             total += batch;
