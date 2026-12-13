@@ -63,15 +63,30 @@ public class NaiveSeatReservations implements SeatReservations {
         return new Outcome(obtained, price);
     }
 
-    /** Liberar e expirar são iguais às da estratégia correta: o defeito ingênuo está só em reservar. */
+    /** O resto do ciclo é igual ao da estratégia correta: o defeito ingênuo está só em reservar. */
     @Override
     public Release release(HoldId holdId, BuyerId buyer) {
         return holds.release(holdId, buyer);
     }
 
     @Override
-    public List<HoldId> expireDue(Instant now, int limit) {
+    public List<EndedHold> expireDue(Instant now, int limit) {
         return holds.expireDue(now, limit);
+    }
+
+    @Override
+    public boolean startConfirmation(HoldId holdId, Instant now, Instant deadline) {
+        return holds.startConfirmation(holdId, now, deadline);
+    }
+
+    @Override
+    public boolean confirm(HoldId holdId, Instant now) {
+        return holds.confirm(holdId, now);
+    }
+
+    @Override
+    public boolean releaseForCheckout(HoldId holdId) {
+        return holds.releaseForCheckout(holdId);
     }
 
     private record SeatRow(UUID id, String status) {

@@ -1,6 +1,8 @@
 package br.com.ingressos.inventory.adapter.web;
 
+import br.com.ingressos.inventory.application.HoldNotActiveException;
 import br.com.ingressos.inventory.application.HoldNotFoundException;
+import br.com.ingressos.inventory.application.HoldNotReleasableException;
 import br.com.ingressos.inventory.application.IdempotencyKeyReusedException;
 import br.com.ingressos.inventory.application.InvalidAdmissionTokenException;
 import br.com.ingressos.inventory.application.NoSeatAvailableException;
@@ -40,6 +42,22 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(HoldNotFoundException.class)
     ProblemDetail holdNotFound(HoldNotFoundException e) {
         return problem(HttpStatus.NOT_FOUND, "Reserva não encontrada", e.getMessage());
+    }
+
+    /**
+     * A reserva não está no estado que o comando pede. O estado atual vai em {@code holdStatus}: com ele,
+     * o Checkout decide, por exemplo, estornar um pagamento aprovado para uma reserva expirada.
+     */
+    @ExceptionHandler(HoldNotActiveException.class)
+    ProblemDetail holdNotActive(HoldNotActiveException e) {
+        ProblemDetail problem = problem(HttpStatus.CONFLICT, "Reserva em outro estado", e.getMessage());
+        problem.setProperty("holdStatus", e.status().name());
+        return problem;
+    }
+
+    @ExceptionHandler(HoldNotReleasableException.class)
+    ProblemDetail holdNotReleasable(HoldNotReleasableException e) {
+        return problem(HttpStatus.CONFLICT, "Pagamento em andamento", e.getMessage());
     }
 
     private static ProblemDetail problem(HttpStatus status, String title, @Nullable String detail) {

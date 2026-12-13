@@ -1,6 +1,7 @@
 package br.com.ingressos.inventory.application;
 
 import br.com.ingressos.inventory.domain.BuyerId;
+import br.com.ingressos.inventory.domain.EventDayId;
 import br.com.ingressos.inventory.domain.HoldId;
 import br.com.ingressos.inventory.domain.SeatLabel;
 import br.com.ingressos.inventory.domain.SeatRequest;
@@ -31,15 +32,41 @@ public interface SeatReservations {
     Release release(HoldId holdId, BuyerId buyer);
 
     /**
-     * Marca como expiradas até {@code limit} reservas ativas vencidas em {@code now} e devolve os assentos.
-     * Reservas que outra transação está mexendo agora ficam para a próxima rodada.
+     * Marca como expiradas até {@code limit} reservas vencidas em {@code now} (ativas no prazo normal,
+     * ou aguardando confirmação no prazo longo) e devolve os assentos. Reservas que outra transação
+     * está mexendo agora ficam para a próxima rodada.
      *
      * @return as reservas expiradas nesta chamada
      */
-    List<HoldId> expireDue(Instant now, int limit);
+    List<EndedHold> expireDue(Instant now, int limit);
+
+    /**
+     * Passa de ativa para aguardando confirmação, com o prazo longo, se ainda estiver ativa e no prazo.
+     *
+     * @return true se mudou; false se outra transação mudou antes ou o prazo normal já passou
+     */
+    boolean startConfirmation(HoldId holdId, Instant now, Instant deadline);
+
+    /**
+     * Passa de aguardando confirmação para confirmada e vende os assentos, se ainda estiver no prazo longo.
+     *
+     * @return true se mudou; false se outra transação mudou antes ou o prazo longo já passou
+     */
+    boolean confirm(HoldId holdId, Instant now);
+
+    /**
+     * Libera, a pedido do Checkout, uma reserva ativa ou aguardando confirmação, e devolve os assentos.
+     *
+     * @return true se mudou; false se outra transação mudou antes (confirmou, expirou ou liberou)
+     */
+    boolean releaseForCheckout(HoldId holdId);
 
     /** Os assentos obtidos e o preço do lote vigente do setor, travado na reserva. */
     record Outcome(List<SeatLabel> obtained, Money lockedPrice) {
+    }
+
+    /** Uma reserva que terminou, com a sessão dela (a chave do evento). */
+    record EndedHold(HoldId holdId, EventDayId eventDayId) {
     }
 
     enum Release {
@@ -47,6 +74,8 @@ public interface SeatReservations {
         RELEASED,
         /** Já tinha sido liberada ou já tinha expirado: nada mudou. */
         ALREADY_ENDED,
+        /** O pagamento está em andamento ou já foi confirmado: o comprador não libera por aqui. */
+        IN_CHECKOUT,
         NOT_FOUND
     }
 }
