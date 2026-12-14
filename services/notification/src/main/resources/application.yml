@@ -1,0 +1,43 @@
+server:
+  # O principal fica na 8080; o Inventário, na 8081; a Notificação, na 8082.
+  port: ${NOTIFICATION_PORT:8082}
+
+spring:
+  application:
+    name: notification
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    # Valores para a máquina local (infra/compose.yaml); em outro ambiente, vêm das variáveis.
+    url: ${NOTIFICATION_DB_URL:jdbc:postgresql://localhost:5433/notification}
+    username: ${NOTIFICATION_DB_USER:ingressos}
+    password: ${NOTIFICATION_DB_PASSWORD:local-dev}
+  kafka:
+    # Redpanda local (infra/compose.yaml); em outro ambiente, vem da variável.
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:19092}
+    consumer:
+      # Um consumidor novo lê o tópico desde o começo: nenhum pedido pago antes fica sem e-mail.
+      auto-offset-reset: earliest
+      properties:
+        # Quem cria os tópicos é quem os declara (NewTopic), nunca o consumidor ao assinar.
+        allow.auto.create.topics: false
+        # Percebe em até 30 s um tópico que ganhou partições (o padrão é 5 min).
+        metadata.max.age.ms: 30000
+    producer:
+      # Usado só para a DLQ; o broker confirma depois de gravar em todas as réplicas.
+      acks: all
+
+notification:
+  sqs:
+    # ElasticMQ local (infra/compose.yaml). Sem endereço, o cliente usa o SQS da AWS da região.
+    endpoint: ${SQS_ENDPOINT:http://localhost:9324}
+    region: ${AWS_REGION:us-east-1}
+  email-queue:
+    name: notification-email
+    worker:
+      enabled: true
+      # Espera longa: a chamada fica aberta até chegar mensagem, sem consultar a fila à toa.
+      wait-time: PT20S
+      # Espera antes da nova tentativa de um envio que falhou; dobra a cada falha.
+      retry-base-delay: PT5S

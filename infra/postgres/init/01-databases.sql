@@ -3,3 +3,4 @@
 CREATE DATABASE queue;
 CREATE DATABASE inventory;
 CREATE DATABASE principal;
+CREATE DATABASE notification;

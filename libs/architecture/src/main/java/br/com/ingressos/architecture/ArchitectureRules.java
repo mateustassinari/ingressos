@@ -54,15 +54,17 @@ public final class ArchitectureRules {
 
     /**
      * O domínio é Java puro: não conhece Spring, JPA, Kafka nem as camadas de fora.
-     * Pode usar a lib shared, que também é Java puro.
+     * Pode usar a lib shared, que também é Java puro. No serviço em Kotlin, a biblioteca padrão do
+     * Kotlin e as anotações de nulidade que o compilador grava fazem o papel do {@code java..}.
      * Assim as regras de negócio são testadas sem subir nada e não mudam quando o framework muda.
      */
     @ArchTest
     public static final ArchRule DOMAIN_IS_PLAIN_JAVA = classes()
             .that().resideInAPackage("..domain..")
             .should().onlyDependOnClassesThat()
-            .resideInAnyPackage("java..", "org.jspecify..", "..domain..", SHARED)
-            .as("o domínio depende só de Java, de anotações de nulidade, do shared e do próprio domínio")
+            .resideInAnyPackage("java..", "kotlin..", "org.jspecify..", "org.jetbrains.annotations..", "..domain..",
+                    SHARED)
+            .as("o domínio depende só de Java (ou Kotlin), de anotações de nulidade, do shared e do próprio domínio")
             .allowEmptyShould(true);
 
     /** Os casos de uso falam com a borda só por portas: nunca conhecem um adaptador ou a configuração. */

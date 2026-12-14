@@ -56,6 +56,17 @@ services:
       timeout: 3s
       retries: 10
 
+  elasticmq:
+    # Fila de trabalho da Notificação: emulador do SQS, com a mesma API (ADR 13). Mesma imagem dos
+    # testes de integração (libs/testing). As filas e a DLQ estão no arquivo de configuração.
+    image: softwaremill/elasticmq-native:1.7.1
+    ports:
+      # Os serviços rodando na máquina falam com a fila pela 9324.
+      - "127.0.0.1:${ELASTICMQ_PORT:-9324}:9324"
+    volumes:
+      - ./elasticmq/elasticmq.conf:/opt/elasticmq.conf:ro
+    mem_limit: 128m
+
 volumes:
   postgres-data:
   redpanda-data:

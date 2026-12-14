@@ -35,4 +35,10 @@ class MessagingConfig {
     NewTopic catalogEvents() {
         return TopicBuilder.name("catalog.events").partitions(3).replicas(1).build();
     }
+
+    /** Três partições, com a chave pelo pedido: os eventos de um pedido chegam em ordem. */
+    @Bean
+    NewTopic checkoutEvents() {
+        return TopicBuilder.name("checkout.events").partitions(3).replicas(1).build();
+    }
 }
