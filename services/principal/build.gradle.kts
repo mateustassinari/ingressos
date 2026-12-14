@@ -5,6 +5,7 @@ plugins {
 dependencies {
     // Módulos do monolito modular: cada um é um subprojeto com a própria fronteira.
     implementation(project(":services:principal:catalog"))
+    implementation(project(":services:principal:checkout"))
 
     implementation(libs.spring.boot.starter.webmvc)
     // O tratamento de erros conhece as exceções de banco (conflito de versão, índice único).

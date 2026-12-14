@@ -19,8 +19,8 @@ spring:
   flyway:
     # Cada módulo tem schema e pasta de migrações próprios; messaging guarda o outbox do serviço.
     # O histórico de migrações fica no primeiro schema da lista.
-    schemas: catalog,messaging
-    locations: classpath:db/migration/catalog,classpath:db/migration/messaging
+    schemas: catalog,messaging,checkout
+    locations: classpath:db/migration/catalog,classpath:db/migration/messaging,classpath:db/migration/checkout
   kafka:
     # Redpanda local (infra/compose.yaml); em outro ambiente, vem da variável.
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:19092}
@@ -37,3 +37,17 @@ messaging:
       enabled: true
       # Um evento leva, no máximo, este tempo para sair do banco.
       interval: PT0.5S
+
+checkout:
+  inventory:
+    # Serviço de Inventário local; em outro ambiente, vem da variável.
+    base-url: ${INVENTORY_URL:http://localhost:8081}
+    connect-timeout: PT1S
+    # Um passo que demora mais que isso é tentado de novo pela retomada.
+    read-timeout: PT3S
+  recovery:
+    enabled: true
+    interval: PT5S
+  fake-psp:
+    # Provisório, até o PSP falso por HTTP: APPROVED, DECLINED ou PENDING.
+    outcome: APPROVED

@@ -12,13 +12,13 @@ import org.springframework.context.annotation.Import;
 
 /**
  * Configuração comum dos testes de integração do principal: aplicação inteira, MockMvc, Postgres e
- * Redpanda em containers. Com a mesma configuração, o Spring reaproveita o contexto (e os containers)
- * entre classes.
+ * Redpanda em containers. O Inventário é falso ({@link StubHoldGateway}) e a retomada das sagas fica
+ * desligada. Com a mesma configuração, o Spring reaproveita o contexto (e os containers) entre classes.
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
-@SpringBootTest
+@SpringBootTest(properties = "checkout.recovery.enabled=false")
 @AutoConfigureMockMvc
-@Import({PostgresTestConfiguration.class, RedpandaTestConfiguration.class})
+@Import({PostgresTestConfiguration.class, RedpandaTestConfiguration.class, TestInventoryConfiguration.class})
 public @interface PrincipalIntegrationTest {
 }
