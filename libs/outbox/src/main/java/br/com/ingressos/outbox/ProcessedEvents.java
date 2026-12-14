@@ -50,4 +50,14 @@ public class ProcessedEvents {
                 .param("now", Timestamp.from(clock.instant()))
                 .update() == 1;
     }
+
+    /** Se o evento já foi processado por este consumidor, sem registrar nada. */
+    public boolean isProcessed(String consumer, UUID eventId) {
+        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM %s WHERE consumer = :consumer AND event_id = :eventId)"
+                        .formatted(table))
+                .param("consumer", consumer)
+                .param("eventId", eventId)
+                .query(Boolean.class)
+                .single();
+    }
 }

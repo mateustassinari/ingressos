@@ -148,7 +148,7 @@ Os contextos, onde cada um roda, as relações entre eles (com o diagrama) e o n
 
 - **Estilo: híbrido**
   - **Serviços próprios:** `queue` (Fila) e `inventory` (Inventário). Têm perfil de carga diferente do resto e são o que o teste de carga estressa.
-  - **Módulo principal (monolito modular):** `catalog`, `checkout`, `payment-adapter`, `ticketing` (Titularidade), `checkin`, `payout` (Repasse), `identity`, `access`, `support`. Extração só com motivo **medido**.
+  - **Módulo principal (monolito modular):** `catalog`, `checkout`, `payment`, `ticketing` (Titularidade), `checkin`, `payout` (Repasse), `identity`, `access`, `support`. Extração só com motivo **medido**.
   - **`checkout` pronto para extrair:** schema próprio, conversa com os outros módulos só por eventos ou portas (regra no ArchUnit), bulkhead e circuit breaker nas chamadas ao PSP, virtual threads. No teste de carga e falhas, com o PSP lento no Toxiproxy, mede-se se a lentidão vaza para o resto do principal (p99 do Catálogo) contra um limite fixado antes do teste; se vazar, ele vira serviço, com ADR.
   - **Serviço Kotlin:** `notification` (SQS).
 - **Comunicação:**

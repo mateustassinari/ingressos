@@ -4,9 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.ingressos.principal.PrincipalIntegrationTest;
 import br.com.ingressos.principal.StubHoldGateway;
-import br.com.ingressos.principal.checkout.adapter.payment.FakePaymentGateway;
+import br.com.ingressos.principal.StubPspClient;
 import br.com.ingressos.principal.checkout.api.PaymentResults;
-import br.com.ingressos.principal.checkout.application.PaymentGateway;
+import br.com.ingressos.principal.payment.domain.PspPaymentStatus;
 import com.jayway.jsonpath.JsonPath;
 import java.io.UnsupportedEncodingException;
 import java.nio.charset.StandardCharsets;
@@ -28,7 +28,7 @@ class CheckoutApiIT {
     private MockMvcTester mvc;
 
     @Autowired
-    private FakePaymentGateway psp;
+    private StubPspClient psp;
 
     @Autowired
     private StubHoldGateway inventory;
@@ -44,7 +44,7 @@ class CheckoutApiIT {
 
     @AfterEach
     void approveAgain() {
-        psp.respondWith(PaymentGateway.Result.APPROVED);
+        psp.respondWith(PspPaymentStatus.APPROVED);
     }
 
     @Test
@@ -85,7 +85,7 @@ class CheckoutApiIT {
 
     @Test
     void pendingPaymentFinishesWhenTheResultArrives() {
-        psp.respondWith(PaymentGateway.Result.PENDING);
+        psp.respondWith(PspPaymentStatus.PENDING);
         MvcTestResult placed = place(buyer, hold, "key-1");
         assertThat(read(placed, "$.status")).isEqualTo("AWAITING_PAYMENT");
         String orderId = read(placed, "$.orderId").toString();

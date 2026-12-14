@@ -1,5 +1,7 @@
 package br.com.ingressos.principal.checkout.application;
 
+import br.com.ingressos.principal.checkout.api.PaymentGateway;
+import br.com.ingressos.principal.checkout.api.PaymentGatewayUnavailableException;
 import br.com.ingressos.principal.checkout.domain.Order;
 import br.com.ingressos.principal.checkout.domain.OrderId;
 import br.com.ingressos.principal.checkout.domain.SagaStep;
@@ -83,7 +85,8 @@ public class CheckoutSaga {
                     case HoldGateway.Unavailable unavailable -> done(o -> o.holdUnavailable(clock.instant()));
                 };
                 case CHARGE -> {
-                    PaymentGateway.Charge charge = payments.charge(chargeKey(order), requiredAmount(order));
+                    PaymentGateway.Charge charge = payments.charge(order.id().value(), chargeKey(order),
+                            requiredAmount(order));
                     yield done(switch (charge.result()) {
                         case APPROVED -> o -> o.chargeApproved(charge.paymentId(), clock.instant());
                         case DECLINED -> o -> o.chargeDeclined(charge.paymentId(), clock.instant());

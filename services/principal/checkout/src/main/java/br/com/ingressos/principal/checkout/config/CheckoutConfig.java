@@ -1,9 +1,7 @@
 package br.com.ingressos.principal.checkout.config;
 
 import br.com.ingressos.principal.checkout.adapter.inventory.HttpHoldGateway;
-import br.com.ingressos.principal.checkout.adapter.payment.FakePaymentGateway;
 import br.com.ingressos.principal.checkout.application.HoldGateway;
-import br.com.ingressos.principal.checkout.application.PaymentGateway;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import org.springframework.beans.factory.annotation.Value;
@@ -12,7 +10,10 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
-/** Liga as portas do Checkout aos adaptadores: o Inventário por HTTP e, por enquanto, o PSP falso. */
+/**
+ * Liga a porta do Inventário ao cliente HTTP. A porta de pagamento ({@code api.PaymentGateway}) é
+ * implementada pelo módulo de Pagamento.
+ */
 @Configuration(proxyBeanMethods = false)
 class CheckoutConfig {
 
@@ -30,8 +31,4 @@ class CheckoutConfig {
         return new HttpHoldGateway(RestClient.builder().baseUrl(baseUrl).requestFactory(requests).build());
     }
 
-    @Bean
-    FakePaymentGateway paymentGateway(@Value("${checkout.fake-psp.outcome}") PaymentGateway.Result outcome) {
-        return new FakePaymentGateway(outcome);
-    }
 }

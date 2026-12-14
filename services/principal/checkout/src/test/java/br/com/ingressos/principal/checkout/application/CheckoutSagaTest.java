@@ -3,8 +3,7 @@ package br.com.ingressos.principal.checkout.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import br.com.ingressos.principal.checkout.adapter.payment.FakePaymentGateway;
-import br.com.ingressos.principal.checkout.application.PaymentGateway.Result;
+import br.com.ingressos.principal.checkout.api.PaymentGateway.Result;
 import br.com.ingressos.principal.checkout.domain.BuyerId;
 import br.com.ingressos.principal.checkout.domain.CheckoutDomainEvent;
 import br.com.ingressos.principal.checkout.domain.Order;
@@ -29,7 +28,7 @@ class CheckoutSagaTest {
 
     private final InMemoryOrders orders = new InMemoryOrders();
     private final FakeHolds holds = new FakeHolds();
-    private final FakePaymentGateway psp = new FakePaymentGateway(Result.APPROVED);
+    private final FakePsp psp = new FakePsp();
     private final List<CheckoutDomainEvent> published = new ArrayList<>();
     private Instant now = Instant.parse("2027-02-01T12:00:00Z");
     private final Clock clock = new Clock() {
@@ -143,7 +142,7 @@ class CheckoutSagaTest {
     void chargeUsesTheSameKeyOnEveryAttempt() {
         Order order = checkout.place(buyer, hold, "key-1").order();
 
-        var again = psp.charge(CheckoutSaga.chargeKey(order), order.amount());
+        var again = psp.charge(order.id().value(), CheckoutSaga.chargeKey(order), order.amount());
 
         assertThat(again.paymentId()).isEqualTo(order.paymentId());
     }

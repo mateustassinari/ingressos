@@ -36,6 +36,16 @@ class KafkaConfig {
         return handler;
     }
 
+    /**
+     * O tópico que o Inventário consome, declarado também aqui, com as mesmas partições que o catálogo
+     * declara. Se o Inventário subir antes do principal, o tópico já nasce certo; sem isso, ele nasceria
+     * com uma partição só, e o consumidor não leria as que o catálogo criasse depois.
+     */
+    @Bean
+    NewTopic catalogEvents() {
+        return TopicBuilder.name("catalog.events").partitions(3).replicas(1).build();
+    }
+
     @Bean
     NewTopic catalogEventsDlq() {
         return TopicBuilder.name(CATALOG_EVENTS_DLQ).partitions(1).replicas(1).build();

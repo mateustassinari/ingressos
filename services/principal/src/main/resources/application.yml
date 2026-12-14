@@ -19,8 +19,10 @@ spring:
   flyway:
     # Cada módulo tem schema e pasta de migrações próprios; messaging guarda o outbox do serviço.
     # O histórico de migrações fica no primeiro schema da lista.
-    schemas: catalog,messaging,checkout
-    locations: classpath:db/migration/catalog,classpath:db/migration/messaging,classpath:db/migration/checkout
+    schemas: catalog,messaging,checkout,payment
+    locations: >-
+      classpath:db/migration/catalog,classpath:db/migration/messaging,
+      classpath:db/migration/checkout,classpath:db/migration/payment
   kafka:
     # Redpanda local (infra/compose.yaml); em outro ambiente, vem da variável.
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:19092}
@@ -48,6 +50,20 @@ checkout:
   recovery:
     enabled: true
     interval: PT5S
-  fake-psp:
-    # Provisório, até o PSP falso por HTTP: APPROVED, DECLINED ou PENDING.
-    outcome: APPROVED
+
+payment:
+  psp:
+    # PSP falso local (services/fake-psp); em outro ambiente, vem da variável.
+    base-url: ${PSP_URL:http://localhost:8090}
+    connect-timeout: PT1S
+    read-timeout: PT3S
+    # Segredo compartilhado com o PSP para conferir o webhook. Este valor vale só na máquina local;
+    # em outro ambiente, vem da variável.
+    webhook-secret: ${PSP_WEBHOOK_SECRET:local-dev-webhook-secret}
+    # Assinatura mais velha que isso é recusada: impede reenviar um webhook antigo capturado.
+    webhook-tolerance: PT5M
+  polling:
+    enabled: true
+    # Consulta as cobranças pendentes há mais que isso: o webhook normal chega antes.
+    pending-after: PT2M
+    interval: PT1M
