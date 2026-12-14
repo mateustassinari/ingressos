@@ -18,10 +18,12 @@ final class CheckoutMessages {
         }
     }
 
-    record RefundIssuedV1(UUID orderId, String paymentId, long amountCents) {
+    /** {@code buyerId} entrou depois da primeira versão: só acrescenta um campo, então continua na 1. */
+    record RefundIssuedV1(UUID orderId, UUID buyerId, String paymentId, long amountCents) {
 
         static RefundIssuedV1 of(RefundIssued e) {
-            return new RefundIssuedV1(e.orderId().value(), e.paymentId(), e.amount().cents());
+            return new RefundIssuedV1(e.orderId().value(), e.buyer().value(), e.paymentId(),
+                    e.amount().cents());
         }
     }
 }

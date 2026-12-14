@@ -22,6 +22,7 @@ include(
     "services:queue",
     "services:fake-psp",
     "services:inventory",
+    "services:notification",
     "services:principal",
     "services:principal:catalog",
     "services:principal:checkout",

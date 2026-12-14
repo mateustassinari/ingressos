@@ -166,7 +166,7 @@ public final class Order {
         require(SagaStep.REFUND);
         this.status = OrderStatus.NOT_PAID;
         moveTo(SagaStep.DONE, now);
-        events.add(new RefundIssued(id, requiredPaymentId(), requiredAmount()));
+        events.add(new RefundIssued(id, buyer, requiredPaymentId(), requiredAmount()));
     }
 
     /**
