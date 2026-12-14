@@ -1,3 +1,7 @@
+server:
+  # O principal fica na 8080; o Inventário, na 8081.
+  port: ${INVENTORY_PORT:8081}
+
 spring:
   application:
     name: inventory

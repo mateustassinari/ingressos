@@ -23,6 +23,7 @@ include(
     "services:inventory",
     "services:principal",
     "services:principal:catalog",
+    "services:principal:checkout",
     "libs:architecture",
     "libs:outbox",
     "libs:shared",
