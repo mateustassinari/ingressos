@@ -19,6 +19,11 @@ spring:
     consumer:
       # Um consumidor novo lê o tópico desde o começo: nenhuma sessão publicada antes fica sem estoque.
       auto-offset-reset: earliest
+      properties:
+        # Quem cria os tópicos é quem os declara (NewTopic), nunca o consumidor ao assinar.
+        allow.auto.create.topics: false
+        # Percebe em até 30 s um tópico que ganhou partições (o padrão é 5 min).
+        metadata.max.age.ms: 30000
     producer:
       # Usado só para a DLQ; o broker confirma depois de gravar em todas as réplicas.
       acks: all

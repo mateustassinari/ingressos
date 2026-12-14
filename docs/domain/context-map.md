@@ -8,7 +8,7 @@
 | **Inventário** | `inventory` | Serviço próprio | Core | Estoque, reservas, limites por CPF |
 | **Catálogo** | `catalog` | Principal | Supporting | Configuração comercial: eventos, sessões, setores, mapa, lotes |
 | **Checkout** | `checkout` | Principal, pronto para extrair | Supporting | Pedidos |
-| **Pagamento** | `payment-adapter` | Principal | Supporting (integração) | Transações no PSP |
+| **Pagamento** | `payment` | Principal | Supporting (integração) | Transações no PSP |
 | **Titularidade** | `ticketing` | Principal | Supporting | Ingressos |
 | **Check-in** | `checkin` | Principal | Supporting | Entradas |
 | **Repasse** | `payout` | Principal | Supporting | Saldos do produtor |
