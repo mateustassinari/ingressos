@@ -1,0 +1,70 @@
+# Instruções para agentes
+
+Plataforma de venda de ingressos para picos de demanda, em Java 25 e Spring Boot 4.2, com um serviço em Kotlin. O domínio está em [`docs/domain-design.md`](docs/domain-design.md) e em [`docs/domain/`](docs/domain/), que são a fonte da verdade.
+
+## Como rodar
+
+| Comando | O que faz | Precisa de |
+| --- | --- | --- |
+| `./gradlew test` | Testes rápidos de todos os projetos, sem Spring nem Docker | JDK 25 (o Gradle baixa, se faltar) |
+| `./gradlew :services:principal:catalog:test` | Testes rápidos só do catálogo | Idem |
+| `./gradlew build` | Tudo: testes rápidos, de integração (Testcontainers), regras de arquitetura e os jars | Docker |
+
+**Pronto quando `./gradlew build` passa.** O build falha com regra de arquitetura quebrada, erro do Error Prone, aviso do compilador do Kotlin ou possível `NullPointerException` (NullAway).
+
+## Onde fica cada coisa
+
+```
+services/
+  principal/          monolito modular (porta 8080): app, config e os módulos abaixo
+    catalog/          eventos, sessões, setores e lotes
+    checkout/         pedido e saga do pagamento
+    payment/          integração com o PSP e o webhook
+  inventory/          estoque e reserva de assentos (8081)
+  notification/       e-mails, em Kotlin (8082)
+  fake-psp/           meio de pagamento falso (8090)
+  queue/              sala de espera (esqueleto)
+libs/                 architecture (regras), outbox, shared (Money), testing (containers e contratos)
+build-logic/          plugins de convenção do Gradle
+infra/compose.yaml    Postgres, Redpanda e ElasticMQ para rodar na máquina
+docs/adr/             decisões de arquitetura
+```
+
+## Convenções
+
+- **Pacotes de cada serviço ou módulo:** `domain` (regras, Java puro, sem Spring), `application` (casos de uso e portas), `adapter` (web, banco, mensageria), `config` (montagem com Spring). Um módulo do principal usa outro só pelo pacote `api` dele.
+- **Tempo:** sempre de um `Clock` injetado (`Instant.now(clock)`), nunca do relógio do sistema.
+- **Nulidade:** tudo é não nulo por padrão; o que pode ser nulo leva `@Nullable` (JSpecify).
+- **Idioma:** identificadores em inglês, inclusive nomes de testes; comentários, Javadoc e mensagens em português do Brasil. Nomes do domínio seguem a coluna "nome no código" do [glossário](docs/domain/glossario.md).
+- **Testes:** os rápidos ficam em `src/test`, sem Spring nem Docker. Os de integração ficam em `src/integrationTest`, terminam em `IT` e usam os containers de `libs/testing`.
+- **Eventos entre serviços:** o JSON de cada evento tem um exemplo em `libs/testing/src/main/resources/contracts/`, conferido por quem publica e por quem consome.
+
+## Proibido
+
+- Alterar um teste que já existe para fazê-lo passar.
+- Acrescentar dependência.
+- Criar, ler ou gravar segredos (`.env`, `*.pem`, credenciais).
+- Mexer nos caminhos abaixo. Agentes automatizados trabalham só no catálogo; o resto é núcleo, infraestrutura ou regra do próprio projeto.
+
+```
+.github/**
+.claude/**
+AGENTS.md
+CLAUDE.md
+docs/adr/**
+gradle/**
+gradlew
+gradlew.bat
+settings.gradle.kts
+build-logic/**
+libs/architecture/**
+libs/testing/**
+libs/outbox/**
+services/queue/**
+services/inventory/**
+services/principal/checkout/**
+services/principal/payment/**
+services/notification/**
+services/fake-psp/**
+infra/**
+```
