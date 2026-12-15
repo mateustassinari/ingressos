@@ -1,6 +1,9 @@
 server:
   # O principal fica na 8080; o Inventário, na 8081.
   port: ${INVENTORY_PORT:8081}
+  # Só a própria máquina alcança o serviço. Num container ou na nuvem, SERVER_ADDRESS=0.0.0.0, com a rede
+  # dizendo quem chega a ele.
+  address: ${SERVER_ADDRESS:127.0.0.1}
 
 spring:
   application:

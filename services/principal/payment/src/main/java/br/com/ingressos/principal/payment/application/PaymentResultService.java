@@ -48,6 +48,10 @@ public class PaymentResultService {
      * Registra a decisão do PSP e avisa o Checkout. O aviso fica fora da transação: a saga chama o
      * Inventário pela rede, e isso não pode acontecer com uma transação aberta.
      *
+     * <p>A primeira decisão final vale. A mesma decisão de novo avisa o Checkout outra vez (o aviso
+     * anterior pode ter falhado, e o Checkout ignora a repetição); uma decisão diferente depois dela é
+     * registrada no log e ignorada, sem mudar o registro da cobrança.
+     *
      * @return false se a cobrança não é nossa (o webhook é ignorado)
      */
     public boolean decided(String paymentId, PspPaymentStatus status) {
@@ -56,12 +60,19 @@ public class PaymentResultService {
         }
         Optional<PspPayment> payment = transactions.execute(tx -> {
             Optional<PspPayment> found = payments.find(paymentId);
-            found.ifPresent(p -> payments.updateStatus(paymentId, status, clock.instant()));
+            found.filter(p -> !p.status().isFinal())
+                    .ifPresent(p -> payments.updateStatus(paymentId, status, clock.instant()));
             return found;
         });
         if (payment == null || payment.isEmpty()) {
             log.warn("Resultado do PSP para uma cobrança desconhecida: {}", paymentId);
             return false;
+        }
+        PspPaymentStatus previous = payment.get().status();
+        if (previous.isFinal() && previous != status) {
+            log.warn("O PSP mudou a decisão da cobrança {} de {} para {}; vale a primeira", paymentId, previous,
+                    status);
+            return true;
         }
         if (status == PspPaymentStatus.APPROVED) {
             checkout.paymentApproved(payment.get().orderId());

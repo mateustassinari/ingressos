@@ -6,7 +6,6 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.HexFormat;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
@@ -30,7 +29,12 @@ public class WebhookSignatureVerifier {
     private final Duration tolerance;
     private final Clock clock;
 
+    /** @throws IllegalArgumentException se o segredo estiver vazio: o serviço não sobe sem ele */
     public WebhookSignatureVerifier(String secret, Duration tolerance, Clock clock) {
+        if (secret.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Segredo do webhook do PSP vazio: defina PSP_WEBHOOK_SECRET (na máquina local, use o perfil dev)");
+        }
         this.secret = secret;
         this.tolerance = tolerance;
         this.clock = clock;
@@ -55,8 +59,7 @@ public class WebhookSignatureVerifier {
         if (timestamp == null || signature == null) {
             return false;
         }
-        Duration age = Duration.between(Instant.ofEpochSecond(timestamp), clock.instant()).abs();
-        if (age.compareTo(tolerance) > 0) {
+        if (!isRecent(timestamp)) {
             return false;
         }
         byte[] expected = sign(secret, timestamp, body).getBytes(StandardCharsets.UTF_8);
@@ -73,6 +76,16 @@ public class WebhookSignatureVerifier {
         } catch (NoSuchAlgorithmException | InvalidKeyException e) {
             throw new IllegalStateException("HMAC-SHA256 indisponível", e);
         }
+    }
+
+    /**
+     * Conta em segundos, sem converter para {@code Instant}: um horário fora da faixa do {@code Instant}
+     * lançaria exceção, e qualquer um, sem assinatura válida, provocaria um erro 500 em vez de 401.
+     */
+    private boolean isRecent(long timestamp) {
+        long now = clock.instant().getEpochSecond();
+        long limit = tolerance.toSeconds();
+        return timestamp >= now - limit && timestamp <= now + limit;
     }
 
     private static Long parse(String value) {

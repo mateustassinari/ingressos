@@ -15,14 +15,21 @@ import org.jspecify.annotations.Nullable;
 public record Section(String name, SectionMode mode, int capacity, @Nullable SeatMap seatMap,
         List<PriceTier> priceTiers) {
 
+    /**
+     * Teto de lugares por setor. Acima do maior setor real de um estádio, e um limite técnico: o
+     * Inventário monta o estoque a partir da publicação, e um setor sem teto (bilhões de assentos)
+     * travaria a leitura do tópico e encheria o banco.
+     */
+    public static final int MAX_CAPACITY = 100_000;
+
     public Section {
         name = name.strip();
         priceTiers = List.copyOf(priceTiers);
         if (name.isEmpty()) {
             throw new DomainRuleViolation("O setor precisa de um nome");
         }
-        if (capacity <= 0) {
-            throw new DomainRuleViolation("O setor " + name + " precisa de capacidade positiva");
+        if (capacity <= 0 || capacity > MAX_CAPACITY) {
+            throw new DomainRuleViolation("O setor " + name + " precisa ter de 1 a " + MAX_CAPACITY + " lugares");
         }
         if ((mode == SectionMode.RESERVED_SEATING) != (seatMap != null)) {
             throw new DomainRuleViolation("Só o setor numerado tem mapa de assentos, e ele é obrigatório");

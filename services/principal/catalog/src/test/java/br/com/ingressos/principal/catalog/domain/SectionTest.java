@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import br.com.ingressos.shared.DomainRuleViolation;
 import br.com.ingressos.shared.Money;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -34,6 +35,47 @@ class SectionTest {
     void reservedSeatingWithoutMapFails() {
         assertThatThrownBy(() -> new Section("Cadeira", SectionMode.RESERVED_SEATING, 10, null,
                 CatalogFixtures.twoTiers()))
+                .isInstanceOf(DomainRuleViolation.class);
+    }
+
+    /** Mesmo formato do assento no Inventário: fora dele, ninguém conseguiria reservar a fileira. */
+    @Test
+    void rowLabelFollowsTheSeatFormat() {
+        assertThat(new SeatRow(" ab ", 10).label()).isEqualTo("AB");
+        assertThatThrownBy(() -> new SeatRow("Fileira 1", 10)).isInstanceOf(DomainRuleViolation.class);
+        assertThatThrownBy(() -> new SeatRow("ABCD", 10)).isInstanceOf(DomainRuleViolation.class);
+        assertThatThrownBy(() -> new SeatRow("A1", 10)).isInstanceOf(DomainRuleViolation.class);
+    }
+
+    @Test
+    void rowHasAtMostTheLargestSeatNumber() {
+        assertThat(new SeatRow("A", SeatRow.MAX_SEATS).seats()).isEqualTo(9_999);
+        assertThatThrownBy(() -> new SeatRow("A", SeatRow.MAX_SEATS + 1))
+                .isInstanceOf(DomainRuleViolation.class)
+                .hasMessageContaining("de 1 a 9999 assentos");
+    }
+
+    /** Sem teto, uma publicação com bilhões de lugares travaria o Inventário montando o estoque. */
+    @Test
+    void sectionHasACapacityCeiling() {
+        assertThat(Section.generalAdmission("Pista", Section.MAX_CAPACITY, CatalogFixtures.twoTiers()).capacity())
+                .isEqualTo(100_000);
+        assertThatThrownBy(() -> Section.generalAdmission("Pista", Section.MAX_CAPACITY + 1,
+                CatalogFixtures.twoTiers()))
+                .isInstanceOf(DomainRuleViolation.class);
+        assertThatThrownBy(() -> Section.generalAdmission("Pista", Integer.MAX_VALUE, CatalogFixtures.twoTiers()))
+                .isInstanceOf(DomainRuleViolation.class);
+    }
+
+    /** 11 fileiras de 9.999 assentos passam do teto, mesmo com cada fileira dentro do limite. */
+    @Test
+    void seatMapAboveTheCeilingFails() {
+        var rows = new ArrayList<SeatRow>();
+        for (char label = 'A'; label <= 'K'; label++) {
+            rows.add(new SeatRow(String.valueOf(label), SeatRow.MAX_SEATS));
+        }
+
+        assertThatThrownBy(() -> Section.reservedSeating("Cadeira", new SeatMap(rows), CatalogFixtures.twoTiers()))
                 .isInstanceOf(DomainRuleViolation.class);
     }
 

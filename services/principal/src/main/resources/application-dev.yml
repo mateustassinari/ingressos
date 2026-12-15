@@ -1,0 +1,6 @@
+# Perfil para rodar na máquina local (--spring.profiles.active=dev). Nunca ative em outro ambiente:
+# os valores daqui estão no repositório, à vista de todos.
+payment:
+  psp:
+    # O mesmo segredo do perfil dev do PSP falso.
+    webhook-secret: local-dev-webhook-secret

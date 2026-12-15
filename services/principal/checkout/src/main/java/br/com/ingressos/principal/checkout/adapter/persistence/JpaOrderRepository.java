@@ -34,8 +34,8 @@ class JpaOrderRepository implements OrderRepository {
     }
 
     @Override
-    public Optional<Order> findByHoldId(UUID holdId) {
-        return jpa.findByHoldId(holdId).map(OrderEntity::toDomain);
+    public Optional<Order> findByHoldIdAndBuyer(UUID holdId, BuyerId buyer) {
+        return jpa.findByHoldIdAndBuyerId(holdId, buyer.value()).map(OrderEntity::toDomain);
     }
 
     @Override

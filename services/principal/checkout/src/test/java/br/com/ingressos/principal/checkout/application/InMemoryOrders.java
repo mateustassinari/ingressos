@@ -29,8 +29,9 @@ final class InMemoryOrders implements OrderRepository {
     }
 
     @Override
-    public Optional<Order> findByHoldId(UUID holdId) {
-        return orders.values().stream().filter(o -> o.holdId().equals(holdId)).findFirst().map(InMemoryOrders::copy);
+    public Optional<Order> findByHoldIdAndBuyer(UUID holdId, BuyerId buyer) {
+        return orders.values().stream().filter(o -> o.holdId().equals(holdId) && o.buyer().equals(buyer))
+                .findFirst().map(InMemoryOrders::copy);
     }
 
     @Override

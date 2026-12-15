@@ -38,11 +38,13 @@ Para subir o sistema inteiro na máquina:
 ```bash
 docker compose -f infra/compose.yaml up -d   # Postgres (5433), Redpanda (19092) e ElasticMQ (9324)
 ./gradlew bootJar                            # gera um jar por serviço
-java -jar services/principal/build/libs/principal.jar          # um terminal para cada serviço, com o JDK 25
+java -jar services/principal/build/libs/principal.jar --spring.profiles.active=dev   # um terminal por serviço, com o JDK 25
 java -jar services/inventory/build/libs/inventory.jar
-java -jar services/fake-psp/build/libs/fake-psp.jar
+java -jar services/fake-psp/build/libs/fake-psp.jar --spring.profiles.active=dev
 java -jar services/notification/build/libs/notification.jar
 ```
+
+O perfil `dev` dá ao principal e ao PSP falso o mesmo segredo do webhook. Fora da máquina local, o segredo vem da variável `PSP_WEBHOOK_SECRET`, e sem ela os dois não sobem.
 
 A API do principal fica em `localhost:8080`, com a documentação interativa em [`/swagger-ui.html`](http://localhost:8080/swagger-ui.html).
 

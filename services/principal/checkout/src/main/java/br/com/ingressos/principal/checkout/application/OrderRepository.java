@@ -15,7 +15,8 @@ public interface OrderRepository {
 
     Optional<Order> findByBuyerAndIdempotencyKey(BuyerId buyer, String idempotencyKey);
 
-    Optional<Order> findByHoldId(UUID holdId);
+    /** O pedido deste comprador para a reserva. Pedidos de outros compradores para ela não contam. */
+    Optional<Order> findByHoldIdAndBuyer(UUID holdId, BuyerId buyer);
 
     /** Pedidos com um passo a fazer cuja próxima tentativa já chegou, os mais atrasados primeiro. */
     List<OrderId> findDue(Instant now, int limit);
