@@ -6,9 +6,7 @@ import br.com.ingressos.inventory.domain.HoldId;
 import br.com.ingressos.inventory.domain.SeatLabel;
 import br.com.ingressos.inventory.domain.SeatRequest;
 import br.com.ingressos.shared.DomainRuleViolation;
-import br.com.ingressos.shared.Money;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.TreeSet;
 import java.util.UUID;
@@ -38,8 +36,8 @@ public class PostgresSeatReservations implements SeatReservations {
 
     @Override
     public Outcome reserve(HoldId holdId, BuyerId buyer, SeatRequest request, Instant expiresAt) {
-        Money price = holds.currentPrice(request);
-        holds.insert(holdId, buyer, request, price, expiresAt);
+        holds.requireReservedSeating(request);
+        holds.insert(holdId, buyer, request, expiresAt);
 
         // (:r0, :n0), (:r1, :n1)... um par fileira e número por assento pedido.
         List<SeatLabel> seats = request.seats();
@@ -74,12 +72,10 @@ public class PostgresSeatReservations implements SeatReservations {
         List<HeldSeat> held = hold.query((rs, n) ->
                 new HeldSeat(rs.getObject("id", UUID.class), rs.getString("row_label"), rs.getInt("number"))).list();
 
-        List<SeatLabel> obtained = new ArrayList<>();
-        for (HeldSeat seat : held) {
-            holds.addSeat(holdId, seat.id());
-            obtained.add(new SeatLabel(seat.rowLabel(), seat.number()));
-        }
-        return new Outcome(obtained, price);
+        // Os assentos já estão travados; só agora a linha do setor é travada, para contar o lote.
+        return holds.attachSeats(holdId, request, held.stream()
+                .map(seat -> new JdbcHolds.ObtainedSeat(seat.id(), new SeatLabel(seat.rowLabel(), seat.number())))
+                .toList());
     }
 
     @Override

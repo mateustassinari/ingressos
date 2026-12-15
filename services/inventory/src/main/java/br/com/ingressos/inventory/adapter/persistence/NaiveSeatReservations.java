@@ -6,7 +6,6 @@ import br.com.ingressos.inventory.domain.HoldId;
 import br.com.ingressos.inventory.domain.SeatLabel;
 import br.com.ingressos.inventory.domain.SeatRequest;
 import br.com.ingressos.shared.DomainRuleViolation;
-import br.com.ingressos.shared.Money;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -35,10 +34,10 @@ public class NaiveSeatReservations implements SeatReservations {
     @Override
     public Outcome reserve(HoldId holdId, BuyerId buyer, SeatRequest request, Instant expiresAt) {
         UUID eventDay = request.eventDayId().value();
-        Money price = holds.currentPrice(request);
-        holds.insert(holdId, buyer, request, price, expiresAt);
+        holds.requireReservedSeating(request);
+        holds.insert(holdId, buyer, request, expiresAt);
 
-        List<SeatLabel> obtained = new ArrayList<>();
+        List<JdbcHolds.ObtainedSeat> obtained = new ArrayList<>();
         for (SeatLabel label : request.seats()) {
             SeatRow seat = jdbc.sql("""
                     SELECT id, status FROM seat
@@ -56,11 +55,11 @@ public class NaiveSeatReservations implements SeatReservations {
             if (seat.status().equals("FREE")) {
                 // Ingênuo: grava sem conferir de novo se o assento continua livre.
                 jdbc.sql("UPDATE seat SET status = 'HELD' WHERE id = :id").param("id", seat.id()).update();
-                holds.addSeat(holdId, seat.id());
-                obtained.add(label);
+                obtained.add(new JdbcHolds.ObtainedSeat(seat.id(), label));
             }
         }
-        return new Outcome(obtained, price);
+        // O preço e a virada do lote são iguais aos da estratégia correta: o defeito ingênuo é só o assento.
+        return holds.attachSeats(holdId, request, obtained);
     }
 
     /** O resto do ciclo é igual ao da estratégia correta: o defeito ingênuo está só em reservar. */

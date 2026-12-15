@@ -5,7 +5,8 @@ package br.com.ingressos.inventory.domain;
  * Todos levam a sessão, que é a chave da mensagem: os fatos de uma sessão chegam em ordem.
  */
 public sealed interface InventoryDomainEvent
-        permits HoldCreated, HoldAwaitingConfirmation, HoldConfirmed, HoldReleased, HoldExpired {
+        permits HoldCreated, HoldAwaitingConfirmation, HoldConfirmed, HoldReleased, HoldExpired,
+        PriceTierAdvanced {
 
     EventDayId eventDayId();
 }

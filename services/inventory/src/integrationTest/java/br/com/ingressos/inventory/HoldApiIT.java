@@ -41,7 +41,7 @@ class HoldApiIT {
         assertThat(result).hasStatus(HttpStatus.CREATED);
         assertThat(read(result, "$.obtained")).isEqualTo(List.of("A1", "A2"));
         assertThat(read(result, "$.partial")).isEqualTo(false);
-        assertThat(read(result, "$.lockedPrice")).isEqualTo("300.00");
+        assertThat(read(result, "$.prices[*].price")).isEqualTo(List.of("300.00", "300.00"));
         assertThat(read(result, "$.total")).isEqualTo("600.00");
         assertThat(read(result, "$.status")).isEqualTo("ACTIVE");
     }

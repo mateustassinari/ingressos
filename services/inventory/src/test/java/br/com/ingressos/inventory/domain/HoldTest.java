@@ -52,8 +52,20 @@ class HoldTest {
                 .isInstanceOf(DomainRuleViolation.class);
     }
 
+    /** Cada assento da reserva tem o próprio preço: quem atravessa a virada paga cada um pelo lote dele. */
+    @Test
+    void totalAddsEachSeatPrice() {
+        Hold hold = new Hold(HoldId.random(), BuyerId.random(), fourSeats, List.of(
+                new PricedSeat(SeatLabel.parse("F10"), Money.of("150")),
+                new PricedSeat(SeatLabel.parse("F11"), Money.of("150")),
+                new PricedSeat(SeatLabel.parse("F12"), Money.of("200"))), EXPIRES, HoldStatus.ACTIVE);
+
+        assertThat(hold.total()).isEqualTo(Money.of("500"));
+    }
+
     private Hold hold(List<SeatLabel> obtained) {
-        return new Hold(HoldId.random(), BuyerId.random(), fourSeats, obtained, Money.of("300"), EXPIRES,
+        return new Hold(HoldId.random(), BuyerId.random(), fourSeats,
+                obtained.stream().map(seat -> new PricedSeat(seat, Money.of("300"))).toList(), EXPIRES,
                 HoldStatus.ACTIVE);
     }
 }

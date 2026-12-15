@@ -1,6 +1,7 @@
 package br.com.ingressos.inventory.adapter.persistence;
 
 import br.com.ingressos.inventory.application.Holds;
+import br.com.ingressos.inventory.application.SeatReservations;
 import br.com.ingressos.inventory.application.SeatReservations.EndedHold;
 import br.com.ingressos.inventory.application.SeatReservations.Release;
 import br.com.ingressos.inventory.domain.BuyerId;
@@ -8,13 +9,17 @@ import br.com.ingressos.inventory.domain.EventDayId;
 import br.com.ingressos.inventory.domain.Hold;
 import br.com.ingressos.inventory.domain.HoldId;
 import br.com.ingressos.inventory.domain.HoldStatus;
+import br.com.ingressos.inventory.domain.PriceLadder;
+import br.com.ingressos.inventory.domain.PricedSeat;
 import br.com.ingressos.inventory.domain.SeatLabel;
 import br.com.ingressos.inventory.domain.SeatRequest;
 import br.com.ingressos.shared.DomainRuleViolation;
 import br.com.ingressos.shared.Money;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -28,7 +33,8 @@ import org.springframework.stereotype.Repository;
  *
  * <p><b>Ordem dos locks:</b> todo comando que trava assentos os trava na ordem setor, fileira e número.
  * Duas transações que querem os mesmos assentos esperam uma pela outra na mesma ordem e nunca
- * ficam presas esperando ao contrário (deadlock).
+ * ficam presas esperando ao contrário (deadlock). A reserva trava a linha do setor (a contagem do lote)
+ * sempre <b>depois</b> dos assentos, e nenhum outro comando trava o setor: a ordem continua a mesma.
  */
 @Repository
 public class JdbcHolds implements Holds {
@@ -39,44 +45,113 @@ public class JdbcHolds implements Holds {
         this.jdbc = jdbc;
     }
 
-    /** Preço do lote vigente do setor numerado; é o que fica travado na reserva. */
-    Money currentPrice(SeatRequest request) {
-        return jdbc.sql("""
-                SELECT t.price_cents FROM section s
-                JOIN price_tier t ON t.event_day_id = s.event_day_id AND t.section = s.name
-                                 AND t.position = s.current_tier
-                WHERE s.event_day_id = :eventDay AND s.name = :section AND s.mode = 'RESERVED_SEATING'
+    /** Confere que o setor existe nesta sessão e é numerado, antes de gravar qualquer coisa. */
+    void requireReservedSeating(SeatRequest request) {
+        boolean exists = jdbc.sql("""
+                SELECT EXISTS (SELECT 1 FROM section
+                               WHERE event_day_id = :eventDay AND name = :section AND mode = 'RESERVED_SEATING')
                 """)
                 .param("eventDay", request.eventDayId().value())
                 .param("section", request.section())
-                .query(Long.class)
-                .optional()
-                .map(Money::ofCents)
-                .orElseThrow(() -> new DomainRuleViolation(
-                        "Não existe setor numerado " + request.section() + " nesta sessão"));
+                .query(Boolean.class)
+                .single();
+        if (!exists) {
+            throw new DomainRuleViolation("Não existe setor numerado " + request.section() + " nesta sessão");
+        }
     }
 
-    void insert(HoldId holdId, BuyerId buyer, SeatRequest request, Money price, Instant expiresAt) {
+    /**
+     * Dá preço a {@code seats} assentos recém-obtidos e anda a contagem do lote (virada exata).
+     *
+     * <p>O {@code SELECT ... FOR NO KEY UPDATE} trava a linha do setor até o fim da transação: duas reservas
+     * no mesmo setor contam uma depois da outra, e só uma delas pega a última vaga de um lote. O custo é que
+     * as reservas de um setor passam por esse ponto uma de cada vez; medir esse custo é parte do ADR 4.
+     *
+     * <p>Por que {@code NO KEY UPDATE}, e não {@code FOR UPDATE}: ao gravar a reserva, a chave estrangeira de
+     * {@code hold} para {@code section} já pegou um lock leve ({@code FOR KEY SHARE}) nessa linha, antes dos
+     * assentos. {@code FOR UPDATE} conflita com esse lock leve de outra reserva, e as duas ficariam
+     * esperando uma pela outra (deadlock, visto no teste de corrida). {@code FOR NO KEY UPDATE} não
+     * conflita com ele, e serve, porque a contagem não muda a chave do setor.
+     */
+    PriceLadder.Assignment takeTierPrices(SeatRequest request, int seats) {
+        var position = jdbc.sql("""
+                SELECT current_tier, taken_in_tier FROM section
+                WHERE event_day_id = :eventDay AND name = :section
+                FOR NO KEY UPDATE
+                """)
+                .param("eventDay", request.eventDayId().value())
+                .param("section", request.section())
+                .query((rs, n) -> new PriceLadder.Position(rs.getInt("current_tier"), rs.getInt("taken_in_tier")))
+                .single();
+        List<PriceLadder.Tier> tiers = jdbc.sql("""
+                SELECT name, price_cents, max_quantity FROM price_tier
+                WHERE event_day_id = :eventDay AND section = :section
+                ORDER BY position
+                """)
+                .param("eventDay", request.eventDayId().value())
+                .param("section", request.section())
+                .query((rs, n) -> new PriceLadder.Tier(rs.getString("name"), Money.ofCents(rs.getLong("price_cents")),
+                        rs.getObject("max_quantity", Integer.class)))
+                .list();
+        PriceLadder.Assignment assignment = PriceLadder.assign(tiers, position, seats);
         jdbc.sql("""
-                INSERT INTO hold (id, event_day_id, section, buyer_id, locked_price_cents, expires_at, status,
-                                  requested_seats)
-                VALUES (:id, :eventDay, :section, :buyer, :price, :expiresAt, 'ACTIVE', :requested)
+                UPDATE section SET current_tier = :current, taken_in_tier = :taken
+                WHERE event_day_id = :eventDay AND name = :section
+                """)
+                .param("current", assignment.next().current())
+                .param("taken", assignment.next().takenInCurrent())
+                .param("eventDay", request.eventDayId().value())
+                .param("section", request.section())
+                .update();
+        return assignment;
+    }
+
+    void insert(HoldId holdId, BuyerId buyer, SeatRequest request, Instant expiresAt) {
+        jdbc.sql("""
+                INSERT INTO hold (id, event_day_id, section, buyer_id, expires_at, status, requested_seats)
+                VALUES (:id, :eventDay, :section, :buyer, :expiresAt, 'ACTIVE', :requested)
                 """)
                 .param("id", holdId.value())
                 .param("eventDay", request.eventDayId().value())
                 .param("section", request.section())
                 .param("buyer", buyer.value())
-                .param("price", price.cents())
                 .param("expiresAt", Timestamp.from(expiresAt))
                 .param("requested", request.seats().stream().map(SeatLabel::toString).collect(Collectors.joining(",")))
                 .update();
     }
 
-    void addSeat(HoldId holdId, UUID seatId) {
-        jdbc.sql("INSERT INTO hold_seat (hold_id, seat_id) VALUES (:hold, :seat)")
+    void addSeat(HoldId holdId, UUID seatId, Money price) {
+        jdbc.sql("INSERT INTO hold_seat (hold_id, seat_id, price_cents) VALUES (:hold, :seat, :price)")
                 .param("hold", holdId.value())
                 .param("seat", seatId)
+                .param("price", price.cents())
                 .update();
+    }
+
+    /**
+     * Grava os assentos obtidos na reserva, cada um com o preço do lote vigente na hora: os assentos são
+     * contados em ordem (fileira e número), e a reserva que atravessa a virada paga cada um pelo lote dele.
+     *
+     * @return os assentos com preço e as viradas de lote que esta reserva causou
+     */
+    SeatReservations.Outcome attachSeats(HoldId holdId, SeatRequest request, List<ObtainedSeat> obtained) {
+        if (obtained.isEmpty()) {
+            return new SeatReservations.Outcome(List.of(), List.of());
+        }
+        List<ObtainedSeat> ordered = obtained.stream().sorted(Comparator.comparing(ObtainedSeat::label)).toList();
+        PriceLadder.Assignment prices = takeTierPrices(request, ordered.size());
+        var priced = new ArrayList<PricedSeat>();
+        for (int i = 0; i < ordered.size(); i++) {
+            ObtainedSeat seat = ordered.get(i);
+            Money price = prices.prices().get(i);
+            addSeat(holdId, seat.id(), price);
+            priced.add(new PricedSeat(seat.label(), price));
+        }
+        return new SeatReservations.Outcome(priced, prices.advances());
+    }
+
+    /** Um assento retido pela estratégia, ainda sem preço. */
+    record ObtainedSeat(UUID id, SeatLabel label) {
     }
 
     /**
@@ -199,7 +274,7 @@ public class JdbcHolds implements Holds {
     @Override
     public Optional<Hold> find(HoldId id) {
         return jdbc.sql("""
-                SELECT id, event_day_id, section, buyer_id, locked_price_cents, expires_at, status, requested_seats
+                SELECT id, event_day_id, section, buyer_id, expires_at, status, requested_seats
                 FROM hold WHERE id = :id
                 """)
                 .param("id", id.value())
@@ -208,24 +283,25 @@ public class JdbcHolds implements Holds {
                 .map(row -> row.toHold(obtainedSeats(id)));
     }
 
-    private List<SeatLabel> obtainedSeats(HoldId id) {
+    private List<PricedSeat> obtainedSeats(HoldId id) {
         return jdbc.sql("""
-                SELECT s.row_label, s.number FROM hold_seat hs JOIN seat s ON s.id = hs.seat_id
+                SELECT s.row_label, s.number, hs.price_cents FROM hold_seat hs JOIN seat s ON s.id = hs.seat_id
                 WHERE hs.hold_id = :id
                 """)
                 .param("id", id.value())
-                .query((rs, rowNum) -> new SeatLabel(rs.getString("row_label"), rs.getInt("number")))
+                .query((rs, rowNum) -> new PricedSeat(new SeatLabel(rs.getString("row_label"), rs.getInt("number")),
+                        Money.ofCents(rs.getLong("price_cents"))))
                 .list();
     }
 
-    private record HoldRow(UUID id, UUID eventDayId, String section, UUID buyerId, long lockedPriceCents,
-            Timestamp expiresAt, String status, String requestedSeats) {
+    private record HoldRow(UUID id, UUID eventDayId, String section, UUID buyerId, Timestamp expiresAt,
+            String status, String requestedSeats) {
 
-        Hold toHold(List<SeatLabel> obtained) {
+        Hold toHold(List<PricedSeat> obtained) {
             var requested = Arrays.stream(requestedSeats.split(",")).map(SeatLabel::parse).toList();
             return new Hold(new HoldId(id), new BuyerId(buyerId),
                     new SeatRequest(new EventDayId(eventDayId), section, requested),
-                    obtained, Money.ofCents(lockedPriceCents), expiresAt.toInstant(), HoldStatus.valueOf(status));
+                    obtained, expiresAt.toInstant(), HoldStatus.valueOf(status));
         }
     }
 }

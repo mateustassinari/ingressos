@@ -3,9 +3,9 @@ package br.com.ingressos.inventory.application;
 import br.com.ingressos.inventory.domain.BuyerId;
 import br.com.ingressos.inventory.domain.EventDayId;
 import br.com.ingressos.inventory.domain.HoldId;
-import br.com.ingressos.inventory.domain.SeatLabel;
+import br.com.ingressos.inventory.domain.PriceLadder;
+import br.com.ingressos.inventory.domain.PricedSeat;
 import br.com.ingressos.inventory.domain.SeatRequest;
-import br.com.ingressos.shared.Money;
 import java.time.Instant;
 import java.util.List;
 
@@ -61,8 +61,16 @@ public interface SeatReservations {
      */
     boolean releaseForCheckout(HoldId holdId);
 
-    /** Os assentos obtidos e o preço do lote vigente do setor, travado na reserva. */
-    record Outcome(List<SeatLabel> obtained, Money lockedPrice) {
+    /**
+     * Os assentos obtidos, cada um com o preço do lote em que foi pego, e as viradas de lote que a
+     * reserva causou (a que pegou a última vaga de um lote faz o próximo valer).
+     */
+    record Outcome(List<PricedSeat> seats, List<PriceLadder.Advance> advances) {
+
+        public Outcome {
+            seats = List.copyOf(seats);
+            advances = List.copyOf(advances);
+        }
     }
 
     /** Uma reserva que terminou, com a sessão dela (a chave do evento). */
