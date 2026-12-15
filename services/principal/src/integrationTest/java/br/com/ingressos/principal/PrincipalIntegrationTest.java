@@ -20,7 +20,9 @@ import org.springframework.context.annotation.Import;
 @SpringBootTest(properties = {
         "checkout.recovery.enabled=false",
         "payment.polling.enabled=false",
-        "payment.polling.pending-after=PT0S"})
+        "payment.polling.pending-after=PT0S",
+        // O mesmo segredo com que os testes assinam o webhook.
+        "payment.psp.webhook-secret=local-dev-webhook-secret"})
 @AutoConfigureMockMvc
 @Import({PostgresTestConfiguration.class, RedpandaTestConfiguration.class, TestExternalServicesConfiguration.class})
 public @interface PrincipalIntegrationTest {

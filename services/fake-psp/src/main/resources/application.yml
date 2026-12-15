@@ -1,6 +1,9 @@
 server:
   # Principal na 8080, Inventário na 8081, PSP falso na 8090.
   port: ${FAKE_PSP_PORT:8090}
+  # Só a própria máquina alcança o serviço. Num container ou na nuvem, SERVER_ADDRESS=0.0.0.0, com a rede
+  # dizendo quem chega a ele.
+  address: ${SERVER_ADDRESS:127.0.0.1}
 
 spring:
   application:
@@ -16,6 +19,6 @@ fake-psp:
   webhook:
     # Para onde vai o resultado das cobranças: a rota de webhook do principal.
     url: ${FAKE_PSP_WEBHOOK_URL:http://localhost:8080/payments/psp/webhook}
-    # Segredo compartilhado com o principal para assinar o webhook. Este valor vale só na máquina local;
-    # em outro ambiente, vem da variável.
-    secret: ${PSP_WEBHOOK_SECRET:local-dev-webhook-secret}
+    # Segredo compartilhado com o principal para assinar o webhook. Sem valor padrão, como no principal;
+    # na máquina local, o perfil dev (application-dev.yml) define o mesmo dos dois lados.
+    secret: ${PSP_WEBHOOK_SECRET:}

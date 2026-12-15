@@ -38,8 +38,12 @@ public class CheckoutService implements PaymentResults {
     /**
      * O comprador pede para pagar uma reserva. Cria o pedido e avança a saga até ela precisar esperar.
      *
-     * <p>Um pedido por reserva. A mesma Idempotency-Key devolve o mesmo pedido (o app repetiu o pedido
-     * por timeout); outra chave para a mesma reserva é recusada.
+     * <p>Um pedido por reserva e comprador. A mesma Idempotency-Key devolve o mesmo pedido (o app repetiu o
+     * pedido por timeout); outra chave para a mesma reserva é recusada.
+     *
+     * <p>O pedido de outro comprador para a mesma reserva não bloqueia o dono: o Inventário recusa a
+     * reserva alheia no primeiro passo da saga, e esse pedido termina como não pago. Se a unicidade fosse
+     * só pela reserva, quem soubesse o id da reserva de outra pessoa a impediria de pagar.
      */
     public Placement place(BuyerId buyer, UUID holdId, String idempotencyKey) {
         Optional<Order> previous = transactions.execute(status ->
@@ -50,7 +54,7 @@ public class CheckoutService implements PaymentResults {
         Order order = Order.place(OrderId.random(), buyer, holdId, idempotencyKey, clock.instant());
         try {
             transactions.executeWithoutResult(status -> {
-                if (orders.findByHoldId(holdId).isPresent()) {
+                if (orders.findByHoldIdAndBuyer(holdId, buyer).isPresent()) {
                     throw new OrderForHoldExistsException("Já existe um pedido para esta reserva");
                 }
                 orders.save(order);

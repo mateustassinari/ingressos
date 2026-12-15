@@ -1,3 +1,8 @@
+server:
+  # Só a própria máquina alcança o serviço. Num container ou na nuvem, SERVER_ADDRESS=0.0.0.0, com a rede
+  # dizendo quem chega a ele.
+  address: ${SERVER_ADDRESS:127.0.0.1}
+
 spring:
   application:
     name: principal
@@ -57,9 +62,10 @@ payment:
     base-url: ${PSP_URL:http://localhost:8090}
     connect-timeout: PT1S
     read-timeout: PT3S
-    # Segredo compartilhado com o PSP para conferir o webhook. Este valor vale só na máquina local;
-    # em outro ambiente, vem da variável.
-    webhook-secret: ${PSP_WEBHOOK_SECRET:local-dev-webhook-secret}
+    # Segredo compartilhado com o PSP para conferir o webhook. Sem valor padrão: um segredo que está no
+    # repositório deixaria qualquer um assinar um "pagamento aprovado". Sem a variável, o serviço não sobe.
+    # Na máquina local, o perfil dev (application-dev.yml) define um.
+    webhook-secret: ${PSP_WEBHOOK_SECRET:}
     # Assinatura mais velha que isso é recusada: impede reenviar um webhook antigo capturado.
     webhook-tolerance: PT5M
   polling:

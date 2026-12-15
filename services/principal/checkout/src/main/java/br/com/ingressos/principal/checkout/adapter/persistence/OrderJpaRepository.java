@@ -12,7 +12,7 @@ interface OrderJpaRepository extends JpaRepository<OrderEntity, UUID> {
 
     Optional<OrderEntity> findByBuyerIdAndIdempotencyKey(UUID buyerId, String idempotencyKey);
 
-    Optional<OrderEntity> findByHoldId(UUID holdId);
+    Optional<OrderEntity> findByHoldIdAndBuyerId(UUID holdId, UUID buyerId);
 
     @Query("""
             SELECT o.id FROM OrderEntity o

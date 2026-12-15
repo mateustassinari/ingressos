@@ -23,7 +23,9 @@ public record SeatMap(List<SeatRow> rows) {
         }
     }
 
+    /** Em {@code long} na soma: muitas fileiras grandes passariam do limite do {@code int}. */
     public int capacity() {
-        return rows.stream().mapToInt(SeatRow::seats).sum();
+        long total = rows.stream().mapToLong(SeatRow::seats).sum();
+        return (int) Math.min(total, Integer.MAX_VALUE);
     }
 }

@@ -1,6 +1,7 @@
 package br.com.ingressos.principal.payment.adapter.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -54,6 +55,30 @@ class WebhookSignatureVerifierTest {
         assertThat(verifier.isValid("v1=89e0", BODY)).isFalse();
         assertThat(verifier.isValid("t=abc,v1=89e0", BODY)).isFalse();
         assertThat(verifier.isValid("lixo", BODY)).isFalse();
+    }
+
+    /** Horário fora de qualquer faixa: recusado como assinatura inválida, sem exceção (que viraria 500). */
+    @Test
+    void rejectsAnAbsurdTimestampWithoutFailing() {
+        var verifier = verifierAt(SIGNED_AT);
+
+        assertThat(verifier.isValid("t=" + Long.MAX_VALUE + ",v1=89e0", BODY)).isFalse();
+        assertThat(verifier.isValid("t=" + Long.MIN_VALUE + ",v1=89e0", BODY)).isFalse();
+        assertThat(verifier.isValid("t=99999999999999999,v1=89e0", BODY)).isFalse();
+    }
+
+    /** Uma assinatura do futuro, além da tolerância, também é recusada. */
+    @Test
+    void rejectsASignatureFromTheFuture() {
+        assertThat(verifierAt(SIGNED_AT - Duration.ofMinutes(6).toSeconds()).isValid(HEADER, BODY)).isFalse();
+    }
+
+    /** Sem segredo, qualquer um assinaria: o serviço não sobe. */
+    @Test
+    void refusesABlankSecret() {
+        assertThatThrownBy(() -> new WebhookSignatureVerifier(" ", Duration.ofMinutes(5), Clock.systemUTC()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("PSP_WEBHOOK_SECRET");
     }
 
     @Test

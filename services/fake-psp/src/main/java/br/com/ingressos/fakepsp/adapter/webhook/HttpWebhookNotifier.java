@@ -25,6 +25,10 @@ public class HttpWebhookNotifier implements WebhookNotifier {
     private final Clock clock;
 
     public HttpWebhookNotifier(RestClient client, String secret, JsonMapper json, Clock clock) {
+        if (secret.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Segredo do webhook vazio: defina PSP_WEBHOOK_SECRET (na máquina local, use o perfil dev)");
+        }
         this.client = client;
         this.secret = secret;
         this.json = json;

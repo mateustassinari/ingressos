@@ -165,6 +165,20 @@ class CheckoutSagaTest {
         assertThatThrownBy(() -> checkout.place(buyer, hold, "key-2")).isInstanceOf(OrderForHoldExistsException.class);
     }
 
+    /** Quem sabe o id da reserva de outra pessoa não a impede de pagar. */
+    @Test
+    void orderOnSomeoneElsesHoldDoesNotBlockTheOwner() {
+        holds.owner = buyer;
+        var intruder = new BuyerId(UUID.randomUUID());
+
+        Order intruderOrder = checkout.place(intruder, hold, "key-x").order();
+        Order ownerOrder = checkout.place(buyer, hold, "key-1").order();
+
+        assertThat(intruderOrder.status()).isEqualTo(OrderStatus.NOT_PAID);
+        assertThat(ownerOrder.status()).isEqualTo(OrderStatus.PAID);
+        assertThat(psp.chargeCount()).isEqualTo(1);
+    }
+
     @Test
     void sameKeyForAnotherHoldIsRejected() {
         checkout.place(buyer, hold, "key-1");

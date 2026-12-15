@@ -27,6 +27,10 @@ final class FakePsp implements PaymentGateway {
         refunds.putIfAbsent(idempotencyKey, paymentId);
     }
 
+    int chargeCount() {
+        return charges.size();
+    }
+
     int refundCount() {
         return refunds.size();
     }

@@ -31,6 +31,18 @@ dependencies {
     errorprone(libs.findLibrary("errorprone-core").get())
     errorprone(libs.findLibrary("nullaway").get())
 
+    // Versões mínimas de dependências indiretas com vulnerabilidade publicada. O cliente Kafka traz as
+    // duas para descomprimir mensagens: lz4-java (GHSA-mcr4-qmvw-px4g e outras, corrigidas na 1.11.4) e
+    // snappy-java (GHSA-gwq9-9ffj-mvrv e outras, corrigidas na 1.1.10.9).
+    constraints {
+        implementation(libs.findLibrary("lz4-java").get()) {
+            because("vulnerabilidades publicadas até a 1.11.3")
+        }
+        implementation(libs.findLibrary("snappy-java").get()) {
+            because("vulnerabilidades publicadas até a 1.1.10.8")
+        }
+    }
+
     testImplementation(libs.findLibrary("junit-jupiter").get())
     testImplementation(libs.findLibrary("assertj-core").get())
     testRuntimeOnly(libs.findLibrary("junit-platform-launcher").get())
