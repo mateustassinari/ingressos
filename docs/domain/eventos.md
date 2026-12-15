@@ -44,7 +44,7 @@ Chave: id da sessão (mantém a ordem das mudanças de estoque de uma sessão).
 
 | Evento | Nome no código | Quando | Consumido por |
 | --- | --- | --- | --- |
-| ReservaCriada | `HoldCreated` | Reserva feita, com preço travado. Leva os itens **pedidos** e os **obtidos**: quando diferem, a reserva foi parcial | Suporte |
+| ReservaCriada | `HoldCreated` | Reserva feita, com o preço de cada assento travado (quem atravessa a virada paga cada assento pelo lote dele). Leva os itens **pedidos** e os **obtidos**: quando diferem, a reserva foi parcial | Suporte |
 | ReservaAguardandoConfirmacao | `HoldAwaitingConfirmation` | O Checkout iniciou a confirmação (pagamento em curso) | — |
 | ReservaConfirmada | `HoldConfirmed` | Pagamento confirmado; assentos vendidos | Suporte |
 | ReservaExpirada | `HoldExpired` | Prazo venceu (ou recusa do PSP, ou prazo longo) | Fila (projeção), Checkout |

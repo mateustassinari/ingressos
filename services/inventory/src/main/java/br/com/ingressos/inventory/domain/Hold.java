@@ -6,30 +6,39 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * Reserva: os assentos obtidos, com o preço travado no momento da reserva e o prazo para pagar.
+ * Reserva: os assentos obtidos, cada um com o preço do lote em que foi pego, e o prazo para pagar.
  *
  * <p>Pode ser parcial (ADR 2): quem pede F10 a F13 e consegue três recebe "3 de 4" e decide se segue,
  * libera e tenta de novo, ou desiste.
  */
-public record Hold(HoldId id, BuyerId buyer, SeatRequest request, List<SeatLabel> obtained, Money lockedPrice,
-        Instant expiresAt, HoldStatus status) {
+public record Hold(HoldId id, BuyerId buyer, SeatRequest request, List<PricedSeat> seats, Instant expiresAt,
+        HoldStatus status) {
 
     public Hold {
-        obtained = obtained.stream().sorted().toList();
-        if (obtained.isEmpty()) {
+        seats = seats.stream().sorted().toList();
+        if (seats.isEmpty()) {
             throw new DomainRuleViolation("Uma reserva precisa de ao menos um assento obtido");
         }
-        if (!request.seats().containsAll(obtained)) {
+        if (!request.seats().containsAll(seats.stream().map(PricedSeat::seat).toList())) {
             throw new DomainRuleViolation("A reserva só pode conter assentos que foram pedidos");
         }
     }
 
-    public boolean isPartial() {
-        return obtained.size() < request.seats().size();
+    /** Os assentos obtidos, em ordem. */
+    public List<SeatLabel> obtained() {
+        return seats.stream().map(PricedSeat::seat).toList();
     }
 
-    /** Preço travado vezes a quantidade de assentos obtidos. */
+    public boolean isPartial() {
+        return seats.size() < request.seats().size();
+    }
+
+    /** A soma dos preços dos assentos. */
     public Money total() {
-        return Money.ofCents(Math.multiplyExact(lockedPrice.cents(), obtained.size()));
+        long cents = 0;
+        for (PricedSeat seat : seats) {
+            cents = Math.addExact(cents, seat.price().cents());
+        }
+        return Money.ofCents(cents);
     }
 }

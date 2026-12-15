@@ -19,4 +19,17 @@ final class StockFixtures {
                 new PublishedEventDay.Section("Pista", "GENERAL_ADMISSION", 1_000, List.of(),
                         List.of(new PublishedEventDay.Tier("Lote único", 15_000, null, null)))));
     }
+
+    /**
+     * Um setor numerado com uma fileira "A" de 20 lugares e três lotes por quantidade: 5 vagas a R$ 150,
+     * 5 a R$ 200 e o resto a R$ 260.
+     */
+    static PublishedEventDay threeTiers(EventDayId id) {
+        return new PublishedEventDay(id, List.of(
+                new PublishedEventDay.Section("Cadeira", "RESERVED_SEATING", 20,
+                        List.of(new PublishedEventDay.Row("A", 20)),
+                        List.of(new PublishedEventDay.Tier("Lote 1", 15_000, 5, null),
+                                new PublishedEventDay.Tier("Lote 2", 20_000, 5, null),
+                                new PublishedEventDay.Tier("Lote 3", 26_000, null, null)))));
+    }
 }

@@ -70,16 +70,24 @@ class HoldController {
     record HoldRequest(@NotBlank String section, @NotEmpty List<String> seats) {
     }
 
-    /** {@code partial} avisa que nem todos os pedidos vieram: o comprador decide se segue ou libera. */
+    /**
+     * {@code partial} avisa que nem todos os pedidos vieram: o comprador decide se segue ou libera.
+     * {@code prices}: o preço de cada assento obtido, pelo lote em que ele foi pego.
+     */
     record HoldResponse(UUID holdId, String section, List<String> requested, List<String> obtained,
-            boolean partial, String lockedPrice, String total, Instant expiresAt, String status) {
+            boolean partial, List<SeatPrice> prices, String total, Instant expiresAt, String status) {
 
         static HoldResponse from(Hold hold) {
             return new HoldResponse(hold.id().value(), hold.request().section(),
                     hold.request().seats().stream().map(SeatLabel::toString).toList(),
                     hold.obtained().stream().map(SeatLabel::toString).toList(),
-                    hold.isPartial(), hold.lockedPrice().toPlainString(), hold.total().toPlainString(),
+                    hold.isPartial(),
+                    hold.seats().stream().map(s -> new SeatPrice(s.seat().toString(), s.price().toPlainString())).toList(),
+                    hold.total().toPlainString(),
                     hold.expiresAt(), hold.status().name());
         }
+    }
+
+    record SeatPrice(String seat, String price) {
     }
 }

@@ -6,6 +6,8 @@ import br.com.ingressos.inventory.domain.HoldCreated;
 import br.com.ingressos.inventory.domain.HoldId;
 import br.com.ingressos.inventory.domain.HoldReleased;
 import br.com.ingressos.inventory.domain.HoldStatus;
+import br.com.ingressos.inventory.domain.PriceLadder;
+import br.com.ingressos.inventory.domain.PriceTierAdvanced;
 import br.com.ingressos.inventory.domain.SeatLabel;
 import br.com.ingressos.inventory.domain.SeatRequest;
 import java.nio.charset.StandardCharsets;
@@ -70,14 +72,18 @@ public class ReservationService {
         HoldId holdId = HoldId.random();
         Instant expiresAt = now.plus(holdDuration);
         SeatReservations.Outcome outcome = reservations.reserve(holdId, buyer, request, expiresAt);
-        if (outcome.obtained().isEmpty()) {
+        if (outcome.seats().isEmpty()) {
             throw new NoSeatAvailableException("Nenhum dos assentos pedidos está livre");
         }
         idempotencyKeys.attach(buyer, key, holdId);
 
-        var hold = new Hold(holdId, buyer, request, outcome.obtained(), outcome.lockedPrice(), expiresAt,
-                HoldStatus.ACTIVE);
+        var hold = new Hold(holdId, buyer, request, outcome.seats(), expiresAt, HoldStatus.ACTIVE);
         events.publish(HoldCreated.of(hold));
+        // Na mesma transação: a virada só existe se a reserva que a causou foi gravada.
+        for (PriceLadder.Advance advance : outcome.advances()) {
+            events.publish(new PriceTierAdvanced(request.eventDayId(), request.section(), advance.fromTier(),
+                    advance.toTier(), advance.newPrice()));
+        }
         return new Reservation(hold, false);
     }
 

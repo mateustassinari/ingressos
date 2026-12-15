@@ -4,9 +4,9 @@ import br.com.ingressos.shared.Money;
 import java.time.Instant;
 import java.util.List;
 
-/** Reserva feita, com preço travado. Pedidos e obtidos diferentes: a reserva foi parcial. */
+/** Reserva feita, com o preço de cada assento. Pedidos e obtidos diferentes: a reserva foi parcial. */
 public record HoldCreated(HoldId holdId, BuyerId buyer, EventDayId eventDayId, String section,
-        List<SeatLabel> requested, List<SeatLabel> obtained, Money lockedPrice, Instant expiresAt)
+        List<SeatLabel> requested, List<PricedSeat> obtained, Money total, Instant expiresAt)
         implements InventoryDomainEvent {
 
     public HoldCreated {
@@ -16,6 +16,6 @@ public record HoldCreated(HoldId holdId, BuyerId buyer, EventDayId eventDayId, S
 
     public static HoldCreated of(Hold hold) {
         return new HoldCreated(hold.id(), hold.buyer(), hold.request().eventDayId(), hold.request().section(),
-                hold.request().seats(), hold.obtained(), hold.lockedPrice(), hold.expiresAt());
+                hold.request().seats(), hold.seats(), hold.total(), hold.expiresAt());
     }
 }
