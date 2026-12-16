@@ -69,8 +69,8 @@ Os contextos, onde cada um roda, as relações entre eles (com o diagrama) e o n
 
 ### 5.2 Fila (core)
 
-- **Aggregate:** **FilaDaSessão** (abertura da sala, estado `AGUARDANDO_SALA → SALA_ABERTA → ANDANDO ⇄ PAUSADA → ENCERRADA`, vazão configurada) e **Posição** (CPF, ordem, `AGUARDANDO → CHAMADA → LIBERADA`, `CHAMADA → RECOLOCADA` (uma vez) → `DESCARTADA`, `AGUARDANDO → ESGOTADO_LIBERADO`).
-- **Invariantes:** 1 posição por CPF por sessão (agora); só entra na sala conta verificada que passou pela verificação humana; ordem = ordem de chegada à sala; a segunda chance acontece no máximo uma vez.
+- **Aggregate:** **FilaDaSessão** (abertura da sala, estado `AGUARDANDO_SALA → SALA_ABERTA → ANDANDO ⇄ PAUSADA → ENCERRADA`, vazão configurada) e **Posição** (CPF, ordem, `PENDENTE → AGUARDANDO` quando a verificação humana aprova ou `→ DESCARTADA` quando recusa, `AGUARDANDO → CHAMADA → LIBERADA`, `CHAMADA → RECOLOCADA` (uma vez) → `DESCARTADA`, `AGUARDANDO → ESGOTADO_LIBERADO`).
+- **Invariantes:** 1 posição por CPF por sessão (agora); só entra na sala conta verificada; só é chamada a posição que passou pela verificação humana; ordem = ordem de chegada à sala; a segunda chance acontece no máximo uma vez.
 - **Value objects:** `NumeroDePosicao`, `JanelaDePresenca` (N min), `Recuo` (tamanho do recuo da segunda chance), `TokenDeLiberacao` (assinado, com CPF, sessão e validade).
 - **Comandos:** `AbrirSala`, `EntrarNaSala`, `Reconectar`, `ChamarProximas(n)`, `ConfirmarPresenca`, `Pausar` / `Retomar`, `Encerrar`, `AgendarReabertura`.
 - **Eventos:** ver [eventos](domain/eventos.md#fila).

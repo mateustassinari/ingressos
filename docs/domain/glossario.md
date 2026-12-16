@@ -12,8 +12,9 @@
 | **Lote** | `PriceTier` | Faixa de preço de um setor com gatilho de virada (quantidade vendida ou data, o que vier primeiro) | Catálogo (tabela), Inventário (lote vigente) | **Não é saco de vagas**: o estoque é do setor. O preço só sobe |
 | **Lote vigente** | `currentPriceTier` | O lote cujo preço vale agora no setor | Inventário | Virada é invariante "agora" |
 | **Estoque do setor** | `SectionInventory` | Contadores disponível, reservado e vendido de um setor por capacidade | Inventário | Ponto quente do pico |
-| **Sala de espera** | `WaitingRoom` | Abre antes da venda; entrada exige verificação humana e conta verificada | Fila | Ordem de chegada na sala define a posição |
-| **Posição** | `QueuePosition` | Lugar na fila, um por CPF por sessão | Fila | Sobrevive a reconexão e troca de aparelho |
+| **Sala de espera** | `WaitingRoom` | Abre antes da venda; entrar exige conta verificada, e ser chamado exige também a verificação humana | Fila | Ordem de chegada na sala define a posição |
+| **Posição** | `QueuePosition` | Lugar na fila, um por CPF por sessão | Fila | Sobrevive a reconexão e troca de aparelho. O número é dado na chegada ([ADR 6](../adr/0006-ordem-de-chegada.md)) |
+| **Posição pendente** | estado `PENDING` | Posição que já tem número, mas ainda espera a verificação humana | Fila | Guarda o lugar, mas não pode ser chamada |
 | **Chamada** | `call()` / estado `CALLED` | Momento em que a posição é liberada para comprar; exige presença em até N min | Fila | Ausente: segunda chance (recua uma vez); ausente de novo: descartada |
 | **Segunda chance** | `requeue()` / estado `REQUEUED` | Recuo único de uma posição chamada que não confirmou presença | Fila | — |
 | **Posição plausível** | `isViable()` | Posição que ainda pode receber vaga (vagas que podem voltar + margem) | Fila | As demais recebem "esgotado" e são liberadas |
