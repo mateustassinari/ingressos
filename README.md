@@ -21,6 +21,7 @@ O mesmo padrão aparece em agendas de serviços públicos, em vagas de matrícul
 | `notification` | 8082 | Lê os eventos e envia os e-mails por uma fila de trabalho (em Kotlin) |
 | `fake-psp` | 8090 | Meio de pagamento falso: aprova, recusa, demora ou perde o webhook |
 | `queue` | — | Sala de espera (esqueleto) |
+| `demo` | 8084 | Página que abre uma venda e mostra o assento duplicado e o lote que não volta |
 
 Os serviços trocam eventos pelo Redpanda, com outbox ([ADR 12](docs/adr/0012-redpanda-eventos-sqs-tarefas.md)), e a Notificação usa o SQS como fila, emulado localmente pelo ElasticMQ ([ADR 13](docs/adr/0013-elasticmq-sqs-local.md)).
 
@@ -44,17 +45,23 @@ java -jar services/fake-psp/build/libs/fake-psp.jar --spring.profiles.active=dev
 java -jar services/notification/build/libs/notification.jar
 ```
 
-Para comparar a reserva correta com a ingênua, que duplica assentos, suba uma segunda instalação do Inventário. Ela fica na 8083, recebe as mesmas sessões, guarda o estoque no schema `naive` e não publica eventos:
-
-```bash
-java -jar services/inventory/build/libs/inventory.jar --spring.profiles.active=naive
-```
-
-O mapa de assentos de uma sessão, com o estado de cada assento e o lote vigente, fica em `GET /event-days/{id}/seat-map`, nas duas instalações.
-
 O perfil `dev` dá ao principal e ao PSP falso o mesmo segredo do webhook. Fora da máquina local, o segredo vem da variável `PSP_WEBHOOK_SECRET`, e sem ela os dois não sobem.
 
 A API do principal fica em `localhost:8080`, com a documentação interativa em [`/swagger-ui.html`](http://localhost:8080/swagger-ui.html).
+
+### Página de demonstração
+
+A página abre uma venda de verdade: publica uma sessão pelo principal e põe 300 compradores para reservar ao mesmo tempo em duas instalações do Inventário, a correta e uma com a reserva ingênua, que duplica assentos. Uma segunda cena esgota o Lote 1, deixa vencer a reserva de um comprador que não paga e mostra que os assentos voltam, mas o lote, não.
+
+Com o Postgres, o Redpanda e o principal rodando como acima, suba as duas instalações do Inventário com o perfil `demo` (a reserva vence em 8 s) e a página:
+
+```bash
+java -jar services/inventory/build/libs/inventory.jar --spring.profiles.active=demo
+java -jar services/inventory/build/libs/inventory.jar --spring.profiles.active=naive,demo   # a ingênua, na 8083
+java -jar services/demo/build/libs/demo.jar
+```
+
+E abra [`localhost:8084`](http://localhost:8084). No WSL, o navegador do Windows só alcança a página se ela escutar em todas as interfaces: suba o `demo` com `SERVER_ADDRESS=0.0.0.0` na frente do comando. A instalação ingênua guarda o estoque no schema `naive` e não publica eventos. O mapa de assentos de cada uma fica em `GET /event-days/{id}/seat-map`.
 
 ## Documentação
 
