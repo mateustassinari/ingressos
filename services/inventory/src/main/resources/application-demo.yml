@@ -1,0 +1,11 @@
+# Prazos curtos para a página de demonstração (services/demo): a reserva vence em 8 s, e o assento
+# volta ao estoque em até 1 s depois disso. Junta-se aos outros perfis:
+#
+#   java -jar services/inventory/build/libs/inventory.jar --spring.profiles.active=demo
+#   java -jar services/inventory/build/libs/inventory.jar --spring.profiles.active=naive,demo
+
+inventory:
+  hold:
+    duration: PT8S
+    expiration:
+      interval: PT1S

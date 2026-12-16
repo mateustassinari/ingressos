@@ -1,0 +1,35 @@
+server:
+  # A página de demonstração: http://localhost:8084
+  port: ${DEMO_PORT:8084}
+  # Só a própria máquina alcança o serviço.
+  address: ${SERVER_ADDRESS:127.0.0.1}
+
+spring:
+  application:
+    name: demo
+  threads:
+    virtual:
+      enabled: true
+  mvc:
+    problemdetails:
+      enabled: true
+
+demo:
+  principal:
+    base-url: ${DEMO_PRINCIPAL_URL:http://localhost:8080}
+  inventory:
+    # A instalação correta do Inventário.
+    base-url: ${DEMO_INVENTORY_URL:http://localhost:8081}
+  naive-inventory:
+    # A instalação com a reserva ingênua (perfil naive do Inventário).
+    base-url: ${DEMO_NAIVE_INVENTORY_URL:http://localhost:8083}
+  http:
+    read-timeout: PT10S
+  # Compradores clicando juntos na cena do assento duplicado, em cada instalação.
+  buyers: 300
+  # A sessão publicada chega aos Inventários pelo Redpanda; se demorar mais que isto, a cena não começa.
+  stock-timeout: PT15S
+  tier-scene:
+    # Pausa entre as reservas e entre os pagamentos da cena do lote, para a virada ser vista acontecendo.
+    # Tudo (5 reservas e 4 pagamentos) precisa caber no prazo da reserva do perfil demo do Inventário, 8 s.
+    gap-between-buyers: PT0.5S

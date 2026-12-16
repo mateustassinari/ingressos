@@ -20,6 +20,7 @@ rootProject.name = "ingressos"
 
 include(
     "services:queue",
+    "services:demo",
     "services:fake-psp",
     "services:inventory",
     "services:notification",

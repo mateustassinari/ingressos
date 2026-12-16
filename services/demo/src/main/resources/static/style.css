@@ -1,0 +1,130 @@
+:root {
+  --bg: #eef0f4;
+  --card: #ffffff;
+  --line: #d5dae3;
+  --ink: #141b2d;
+  --muted: #596174;
+  --wine: #8c1431;
+  --wine-dark: #6e0f26;
+  --bad: #b3261e;
+  --good: #11704a;
+  --held: #ffd166;
+  --sans: "Inter", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.45 var(--sans);
+}
+
+.page { max-width: 1040px; margin: 0 auto; padding: 28px 32px 48px; }
+
+h1, h2, p { margin: 0; }
+h1 { font-size: 34px; line-height: 1.15; letter-spacing: -0.015em; }
+h2 { font-size: 20px; }
+
+button { font: inherit; cursor: pointer; }
+button:disabled { cursor: default; opacity: .55; }
+button:focus-visible { outline: 3px solid var(--wine); outline-offset: 2px; }
+
+.tabs { display: flex; flex-wrap: wrap; gap: 4px 28px; border-bottom: 1px solid var(--line); }
+.tabs button {
+  padding: 10px 0;
+  margin-bottom: -1px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--muted);
+}
+.tabs button[aria-selected="true"] { border-color: var(--wine); color: var(--ink); font-weight: 600; }
+
+.top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 32px;
+  margin: 28px 0 20px;
+}
+/* Espaço para duas linhas: a tela não pula quando a frase muda. */
+.lead { margin-top: 8px; min-height: 2.9em; font-size: 19px; text-wrap: balance; color: var(--muted); }
+
+.primary {
+  flex: none;
+  padding: 14px 28px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--wine);
+  color: #fff;
+  font-size: 17px;
+  font-weight: 600;
+}
+.primary:hover:not(:disabled) { background: var(--wine-dark); }
+
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.card { padding: 22px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+
+.how { margin: 2px 0 14px; font-size: 13.5px; color: var(--muted); }
+
+.stage {
+  margin-bottom: 14px;
+  padding: 5px;
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.seats { display: grid; grid-template-columns: repeat(8, 1fr); gap: 7px; }
+.seat {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 46px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--muted);
+  font-size: 14px;
+  transition: background .2s, color .2s;
+}
+.seat.sold { background: var(--good); border-color: var(--good); color: #fff; }
+.seat.dup { background: var(--bad); border-color: var(--bad); color: #fff; font-size: 17px; font-weight: 700; }
+.seat.held { background: var(--held); border-color: var(--held); color: var(--ink); }
+.seat.back { border: 3px dashed var(--wine); color: var(--wine); font-weight: 700; }
+
+/* Assentos com a situação escrita embaixo do nome, para não depender só da cor. */
+.wide .seat { flex-direction: column; height: 54px; font-size: 16px; line-height: 1.2; }
+.wide small { font-size: 13px; }
+
+.result { min-height: 64px; margin-top: 18px; display: flex; align-items: center; gap: 14px; font-size: 16px; line-height: 1.3; }
+.result b { font-size: 48px; line-height: 1; }
+.result.bad { color: var(--bad); }
+.result.good { color: var(--good); }
+
+.closing { margin-top: 24px; font-size: 20px; line-height: 1.4; }
+.closing span { display: block; color: var(--muted); }
+
+.prices { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 24px; }
+.price { padding: 16px 22px; border: 2px solid var(--line); border-radius: 12px; color: var(--muted); }
+.price strong { display: block; font-size: 34px; line-height: 1.2; }
+.price.current { background: var(--card); border-color: var(--wine); color: var(--ink); }
+.price.closed strong { text-decoration: line-through; }
+
+@media (max-width: 760px) {
+  .page { padding: 16px 16px 32px; }
+  h1 { font-size: 28px; }
+  .top { flex-direction: column; align-items: stretch; gap: 16px; }
+  .pair { grid-template-columns: 1fr; }
+  .prices { gap: 12px; }
+  .price { padding: 12px 14px; }
+  .price strong { font-size: 24px; }
+  .card { padding: 14px; }
+  .seats { gap: 4px; }
+  .seats.wide { grid-template-columns: repeat(4, 1fr); }
+}

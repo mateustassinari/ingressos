@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Simulação de abertura de venda</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="page">
+  <nav class="tabs" role="tablist">
+    <button type="button" role="tab" id="tab-seat" aria-controls="scene-seat" aria-selected="true">1. Um assento, dois donos</button>
+    <button type="button" role="tab" id="tab-tier" aria-controls="scene-tier" aria-selected="false">2. O lote que volta</button>
+  </nav>
+
+  <section id="scene-seat" role="tabpanel" aria-labelledby="tab-seat">
+    <header class="top">
+      <div>
+        <h1>Você olhou, estava livre. Outra pessoa também.</h1>
+        <p class="lead" id="seat-status" aria-live="polite">300 pessoas, 24 assentos, todo mundo clicando junto. Quantos assentos vão ter mais de um dono?</p>
+      </div>
+      <button id="open-seat" class="primary" type="button">Abrir a venda</button>
+    </header>
+
+    <div class="pair">
+      <article class="card">
+        <h2>Reserva ingênua</h2>
+        <p class="how">Leitura sem trava atômica — dois clientes recebem o mesmo assento</p>
+        <div class="stage">Palco</div>
+        <div class="seats" id="naive-seats"></div>
+        <p class="result" id="naive-result"></p>
+      </article>
+      <article class="card">
+        <h2>Reserva correta</h2>
+        <p class="how">Bloqueio transacional por assento — apenas um cliente vence</p>
+        <div class="stage">Palco</div>
+        <div class="seats" id="correct-seats"></div>
+        <p class="result" id="correct-result"></p>
+      </article>
+    </div>
+
+    <p class="closing" id="seat-closing" hidden><strong></strong> <span></span></p>
+  </section>
+
+  <section id="scene-tier" role="tabpanel" aria-labelledby="tab-tier" hidden>
+    <header class="top">
+      <div>
+        <h1>O Lote 1 esgotou. E se alguém não pagar?</h1>
+        <p class="lead" id="tier-status" aria-live="polite">Em algumas vendas, o Lote 1 reaparece depois de esgotado. E aqui, o que volta?</p>
+      </div>
+      <button id="open-tier" class="primary" type="button">Abrir a venda</button>
+    </header>
+
+    <div class="prices" id="prices"></div>
+
+    <article class="card">
+      <div class="stage">Palco</div>
+      <div class="seats wide" id="tier-seats"></div>
+    </article>
+
+    <p class="closing" id="tier-closing" hidden><strong></strong> <span></span></p>
+  </section>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
