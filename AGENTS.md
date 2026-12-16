@@ -20,7 +20,7 @@ services/
     catalog/          eventos, sessões, setores e lotes
     checkout/         pedido e saga do pagamento
     payment/          integração com o PSP e o webhook
-  inventory/          estoque e reserva de assentos (8081)
+  inventory/          estoque e reserva de assentos (8081; perfil naive na 8083)
   notification/       e-mails, em Kotlin (8082)
   fake-psp/           meio de pagamento falso (8090)
   queue/              sala de espera (esqueleto)
