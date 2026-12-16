@@ -19,6 +19,9 @@ import tools.jackson.databind.json.JsonMapper;
  * <p>Falhas: uma mensagem ilegível vai direto para a DLQ; um erro ao gravar (banco fora, por exemplo)
  * é tentado de novo algumas vezes antes de ir para a DLQ. Nos dois casos, o consumidor segue para as
  * próximas mensagens ({@code KafkaConfig}).
+ *
+ * <p>O grupo de consumo vem de {@code inventory.catalog-events.group-id}: uma segunda instalação do
+ * Inventário (o perfil {@code naive}) usa outro grupo e recebe todas as sessões também.
  */
 @Component
 class CatalogEventsListener {
@@ -33,7 +36,7 @@ class CatalogEventsListener {
         this.json = json;
     }
 
-    @KafkaListener(topics = TOPIC, groupId = "inventory")
+    @KafkaListener(topics = TOPIC, groupId = "${inventory.catalog-events.group-id}")
     void on(ConsumerRecord<String, String> record) {
         if (!"EventDayPublished".equals(header(record, OutboxHeaders.EVENT_TYPE))) {
             return;

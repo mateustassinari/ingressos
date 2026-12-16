@@ -1,0 +1,29 @@
+# Segunda instalação do Inventário, com a reserva ingênua, para comparar lado a lado com a correta.
+# Recebe as mesmas sessões do catálogo, mas tem estoque próprio, num schema à parte do mesmo banco,
+# e não publica eventos: as reservas dela não chegam ao Checkout nem à Notificação.
+#
+#   java -jar services/inventory/build/libs/inventory.jar --spring.profiles.active=naive
+
+server:
+  port: ${INVENTORY_NAIVE_PORT:8083}
+
+spring:
+  datasource:
+    # Mesmo banco da instalação correta (INVENTORY_DB_URL), outro schema: cada conexão já abre nele.
+    hikari:
+      schema: naive
+  flyway:
+    # O Flyway cria o schema na primeira subida e guarda o histórico das migrações nele.
+    schemas: naive
+    default-schema: naive
+
+inventory:
+  catalog-events:
+    group-id: inventory-naive
+  reservation:
+    strategy: naive
+
+messaging:
+  outbox:
+    publishing:
+      enabled: false

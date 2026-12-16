@@ -44,6 +44,14 @@ java -jar services/fake-psp/build/libs/fake-psp.jar --spring.profiles.active=dev
 java -jar services/notification/build/libs/notification.jar
 ```
 
+Para comparar a reserva correta com a ingênua, que duplica assentos, suba uma segunda instalação do Inventário. Ela fica na 8083, recebe as mesmas sessões, guarda o estoque no schema `naive` e não publica eventos:
+
+```bash
+java -jar services/inventory/build/libs/inventory.jar --spring.profiles.active=naive
+```
+
+O mapa de assentos de uma sessão, com o estado de cada assento e o lote vigente, fica em `GET /event-days/{id}/seat-map`, nas duas instalações.
+
 O perfil `dev` dá ao principal e ao PSP falso o mesmo segredo do webhook. Fora da máquina local, o segredo vem da variável `PSP_WEBHOOK_SECRET`, e sem ela os dois não sobem.
 
 A API do principal fica em `localhost:8080`, com a documentação interativa em [`/swagger-ui.html`](http://localhost:8080/swagger-ui.html).

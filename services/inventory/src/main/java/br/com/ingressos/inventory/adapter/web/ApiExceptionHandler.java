@@ -1,5 +1,6 @@
 package br.com.ingressos.inventory.adapter.web;
 
+import br.com.ingressos.inventory.application.EventDayNotFoundException;
 import br.com.ingressos.inventory.application.HoldNotActiveException;
 import br.com.ingressos.inventory.application.HoldNotFoundException;
 import br.com.ingressos.inventory.application.HoldNotReleasableException;
@@ -37,6 +38,11 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(IdempotencyKeyReusedException.class)
     ProblemDetail keyReused(IdempotencyKeyReusedException e) {
         return problem(HttpStatus.UNPROCESSABLE_CONTENT, "Idempotency-Key reutilizada", e.getMessage());
+    }
+
+    @ExceptionHandler(EventDayNotFoundException.class)
+    ProblemDetail eventDayNotFound(EventDayNotFoundException e) {
+        return problem(HttpStatus.NOT_FOUND, "Sessão não encontrada", e.getMessage());
     }
 
     @ExceptionHandler(HoldNotFoundException.class)

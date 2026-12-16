@@ -35,6 +35,9 @@ spring:
       enabled: true
 
 inventory:
+  catalog-events:
+    # Grupo de consumo do tópico do catálogo. Cada instalação do Inventário tem o seu e lê todas as sessões.
+    group-id: inventory
   hold:
     # Prazo normal da reserva, para quem ainda não pediu para pagar.
     duration: PT10M
