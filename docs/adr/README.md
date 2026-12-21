@@ -11,9 +11,10 @@ Cada decisão importante fica registrada num ADR (*Architecture Decision Record*
 | 5 | Troca de titular síncrona no Inventário, fora do pico | Prevista | — |
 | 6 | [Ordem de chegada na sala de espera](0006-ordem-de-chegada.md) | Aceita | 16/12/2026 |
 | 7 | [Verificação humana comprada, com posição pendente na falha](0007-verificacao-humana-comprada.md) | Aceita | 16/12/2026 |
-| 8 | Identidade: CPF verificado no cadastro e titular com conta | Prevista | — |
+| 8 | [Conta com CPF verificado, e só o id da conta circula](0008-identidade-cpf-verificado.md) | Aceita | 21/12/2026 |
 | 9 | Revenda oficial como evolução | Prevista | — |
 | 10 | [Pausa da fila quando o PSP cai](0010-pausa-da-fila.md) | Aceita | 16/12/2026 |
 | 11 | [Spring Boot 4.2, com a versão num lugar só](0011-spring-boot-4-2.md) | Aceita | 28/11/2026 |
 | 12 | [Redpanda para eventos e SQS para tarefas](0012-redpanda-eventos-sqs-tarefas.md) | Aceita | 12/12/2026 |
 | 13 | [ElasticMQ como SQS local](0013-elasticmq-sqs-local.md) | Aceita | 14/12/2026 |
+| 14 | [Token da fila assinado com par de chaves](0014-token-da-fila-assinado.md) | Aceita | 21/12/2026 |

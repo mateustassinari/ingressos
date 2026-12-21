@@ -24,7 +24,7 @@ Sistemas externos: **PSP** (falso, lento e instável de propósito), **verifica�
 | De → Para | Tipo | Como se integram | Síncrono? | Por quê |
 | --- | --- | --- | --- | --- |
 | Catálogo → Inventário, Fila | Published language | Evento `SessaoPublicada` com snapshot de setores, mapa e lotes, via outbox | Não | Inventário e Fila **não consultam** o Catálogo no pico; a configuração congela quando a venda é agendada |
-| Fila → Cliente → Inventário | Open host service | Token de liberação **assinado** (CPF, sessão, validade); o cliente o apresenta ao Inventário, que valida localmente | — | Sem chamada entre serviços no caminho quente; token não transferível é parte do anti-bot |
+| Fila → Cliente → Inventário | Open host service | Token de liberação **assinado** (id da conta, sessão, validade); o cliente o apresenta ao Inventário, que valida localmente | — | Sem chamada entre serviços no caminho quente; token não transferível é parte do anti-bot |
 | Cliente → Inventário | Open host service | `Reservar(token, itens, titulares)` | Sim | O principal fica fora da disputa; a expiração limpa as reservas que nunca viram pedido |
 | Inventário → Fila | Projeção por evento | `ReservaExpirada`, `ReservaLiberada`, `VagasDevolvidas`, `SetorEsgotou` → Fila recalcula as posições plausíveis | Não | "Esgotado" é calculado com consistência eventual (segundos) |
 | Pagamento → Fila | Evento | `SaudePspMudou` | Não | Pausar as chamadas quando o PSP cai |
