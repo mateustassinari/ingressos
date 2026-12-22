@@ -36,7 +36,7 @@ Os termos, o significado de cada um, o contexto em que valem e o nome no código
 | Check-in | Supporting | Construir (fora do v1: só modelado) | QR dinâmico com validação offline; isolado do resto |
 | Repasse | Supporting | Construir, tático leve (fora do v1: só modelado) | Dinheiro e risco de crédito: poucas regras, mas invariantes fortes |
 | Verificação humana | Generic | **Comprar** (Turnstile) | Detectar robô é commodity; o diferencial é o que se faz com a identidade (ADR-007) |
-| Verificação de identidade (CPF) | Generic | **Integrar** (tipo Serpro), atrás de porta | Feita no cadastro, fora do pico (ADR-008) |
+| Verificação de identidade (CPF) | Generic | **Integrar** (tipo Serpro), atrás de porta | Feita no cadastro, fora do pico ([ADR 8](adr/0008-identidade-cpf-verificado.md)) |
 | Organizações, papéis e acesso | Generic | Construir simples / biblioteca | RBAC por organização; isolamento é requisito de segurança |
 | Notificação | Generic | Construir simples (Kotlin + SQS) | Efeito colateral; pode atrasar |
 | Suporte e back-office | Generic | Read model (fora do v1: só modelado) | Só leitura; ações sensíveis com dupla aprovação nos donos dos dados |
@@ -69,9 +69,9 @@ Os contextos, onde cada um roda, as relações entre eles (com o diagrama) e o n
 
 ### 5.2 Fila (core)
 
-- **Aggregate:** **FilaDaSessão** (abertura da sala, estado `AGUARDANDO_SALA → SALA_ABERTA → ANDANDO ⇄ PAUSADA → ENCERRADA`, vazão configurada) e **Posição** (CPF, ordem, `PENDENTE → AGUARDANDO` quando a verificação humana aprova ou `→ DESCARTADA` quando recusa, `AGUARDANDO → CHAMADA → LIBERADA`, `CHAMADA → RECOLOCADA` (uma vez) → `DESCARTADA`, `AGUARDANDO → ESGOTADO_LIBERADO`).
-- **Invariantes:** 1 posição por CPF por sessão (agora); só entra na sala conta verificada; só é chamada a posição que passou pela verificação humana; ordem = ordem de chegada à sala; a segunda chance acontece no máximo uma vez.
-- **Value objects:** `NumeroDePosicao`, `JanelaDePresenca` (N min), `Recuo` (tamanho do recuo da segunda chance), `TokenDeLiberacao` (assinado, com CPF, sessão e validade).
+- **Aggregate:** **FilaDaSessão** (abertura da sala, estado `AGUARDANDO_SALA → SALA_ABERTA → ANDANDO ⇄ PAUSADA → ENCERRADA`, vazão configurada) e **Posição** (conta, ordem, `PENDENTE → AGUARDANDO` quando a verificação humana aprova ou `→ DESCARTADA` quando recusa, `AGUARDANDO → CHAMADA → LIBERADA`, `CHAMADA → RECOLOCADA` (uma vez) → `DESCARTADA`, `AGUARDANDO → ESGOTADO_LIBERADO`).
+- **Invariantes:** 1 posição por conta por sessão (agora), o que equivale a 1 por CPF ([ADR 8](adr/0008-identidade-cpf-verificado.md)); só entra na sala conta verificada; só é chamada a posição que passou pela verificação humana; ordem = ordem de chegada à sala; a segunda chance acontece no máximo uma vez.
+- **Value objects:** `NumeroDePosicao`, `JanelaDePresenca` (N min), `Recuo` (tamanho do recuo da segunda chance), `TokenDeLiberacao` (assinado, com id da conta, sessão e validade; [ADR 14](adr/0014-token-da-fila-assinado.md)).
 - **Comandos:** `AbrirSala`, `EntrarNaSala`, `Reconectar`, `ChamarProximas(n)`, `ConfirmarPresenca`, `Pausar` / `Retomar`, `Encerrar`, `AgendarReabertura`.
 - **Eventos:** ver [eventos](domain/eventos.md#fila).
 - **Policies:** quando `SaudePspMudou(indisponível)` → `Pausar`; quando a projeção de vagas cai → liberar as posições não plausíveis; antes da posição ser chamada, ausência não custa nada (sem heartbeat).
@@ -109,7 +109,7 @@ Os contextos, onde cada um roda, as relações entre eles (com o diagrama) e o n
 
 ### 5.9 Identidade, Organizações, Notificação, Suporte (genéricos)
 
-- **Identidade:** conta verificada no **cadastro** (consulta externa fora do pico); CPF cifrado + hash de busca; guarda o resultado da verificação, não a resposta do bureau.
+- **Identidade:** conta verificada no **cadastro** (consulta externa fora do pico); CPF cifrado + código com chave secreta para busca ([ADR 8](adr/0008-identidade-cpf-verificado.md)); guarda o resultado da verificação, não a resposta do bureau.
 - **Organizações:** RBAC por organização; toda consulta filtra pela organização do usuário (defesa contra IDOR entre organizações).
 - **Notificação:** consome os eventos do Redpanda, decide quais viram e-mail e usa o SQS como fila de trabalho, com retry e DLQ.
 - **Suporte:** projeções somente leitura; ações sensíveis são comandos nos donos dos dados, com dupla aprovação.

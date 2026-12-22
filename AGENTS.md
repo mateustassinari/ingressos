@@ -45,7 +45,7 @@ docs/adr/             decisões de arquitetura
 - Alterar um teste que já existe para fazê-lo passar.
 - Acrescentar dependência.
 - Criar, ler ou gravar segredos (`.env`, `*.pem`, credenciais).
-- Mexer nos caminhos abaixo. Agentes automatizados trabalham só no catálogo; o resto é núcleo, infraestrutura ou regra do próprio projeto.
+- Mexer nos caminhos abaixo. Agentes automatizados trabalham só no catálogo (`services/principal/catalog`, e `libs/shared` quando a tarefa pedir); o resto é núcleo, infraestrutura, build ou regra do próprio projeto.
 
 ```
 .github/**
@@ -57,7 +57,11 @@ gradle/**
 gradlew
 gradlew.bat
 settings.gradle.kts
+gradle.properties
+**/build.gradle.kts
 build-logic/**
+buildSrc/**
+.gitattributes
 libs/architecture/**
 libs/testing/**
 libs/outbox/**
@@ -68,4 +72,5 @@ services/principal/payment/**
 services/notification/**
 services/fake-psp/**
 infra/**
+services/principal/src/**
 ```

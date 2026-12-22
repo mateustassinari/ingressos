@@ -13,12 +13,12 @@
 | **Lote vigente** | `currentPriceTier` | O lote cujo preço vale agora no setor | Inventário | Virada é invariante "agora" |
 | **Estoque do setor** | `SectionInventory` | Contadores disponível, reservado e vendido de um setor por capacidade | Inventário | Ponto quente do pico |
 | **Sala de espera** | `WaitingRoom` | Abre antes da venda; entrar exige conta verificada, e ser chamado exige também a verificação humana | Fila | Ordem de chegada na sala define a posição |
-| **Posição** | `QueuePosition` | Lugar na fila, um por CPF por sessão | Fila | Sobrevive a reconexão e troca de aparelho. O número é dado na chegada ([ADR 6](../adr/0006-ordem-de-chegada.md)) |
+| **Posição** | `QueuePosition` | Lugar na fila, um por conta por sessão (cada CPF tem uma conta só) | Fila | Sobrevive a reconexão e troca de aparelho. O número é dado na chegada ([ADR 6](../adr/0006-ordem-de-chegada.md)) |
 | **Posição pendente** | estado `PENDING` | Posição que já tem número, mas ainda espera a verificação humana | Fila | Guarda o lugar, mas não pode ser chamada |
 | **Chamada** | `call()` / estado `CALLED` | Momento em que a posição é liberada para comprar; exige presença em até N min | Fila | Ausente: segunda chance (recua uma vez); ausente de novo: descartada |
 | **Segunda chance** | `requeue()` / estado `REQUEUED` | Recuo único de uma posição chamada que não confirmou presença | Fila | — |
 | **Posição plausível** | `isViable()` | Posição que ainda pode receber vaga (vagas que podem voltar + margem) | Fila | As demais recebem "esgotado" e são liberadas |
-| **Token de liberação** | `AdmissionToken` | Token assinado (CPF, sessão, validade) entregue a quem foi chamado | Fila (emite), Inventário (valida) | Não transferível; o Inventário valida localmente |
+| **Token de liberação** | `AdmissionToken` | Token assinado (id da conta, sessão, validade) entregue a quem foi chamado | Fila (emite), Inventário (valida) | A reserva sai sempre em nome da conta do token; o Inventário valida localmente ([ADR 14](../adr/0014-token-da-fila-assinado.md)) |
 | **Esgotado** | `SoldOut` | *Calculado*: não há vaga livre nem vaga que possa voltar para aquela posição | Fila, Inventário | "Sem vaga agora" ≠ "sem vaga para sempre" |
 | **Reserva** | `Hold` | Retenção de estoque com preço travado e prazo para pagar | Inventário | Pode ser parcial em setor numerado. Criada pelo cliente direto no Inventário |
 | **Preço travado** | `LockedPrice` | Preço do lote vigente no momento da reserva | Inventário | Não muda se o lote virar depois |
@@ -44,5 +44,5 @@
 | **Retenção** | `WithheldAmount` | Parte do vendido que não é antecipada | Repasse | Invariante: retido ≥ exposição ao arrependimento |
 | **Garantia** | `Guarantee` | Seguro ou fiança que permite antecipar acima da retenção mínima | Repasse | Registrada no sistema; cobrança fora dele |
 | **Saúde do PSP** | `PspHealth` | Sinal publicado pelo Pagamento (circuit breaker aberto ou fechado) | Pagamento → Fila | A Fila pausa as chamadas quando o PSP está fora |
-| **CPF verificado** | `VerifiedCpf` | CPF validado no cadastro, guardado cifrado com hash de busca | Identidade, Fila, Inventário | — |
+| **CPF verificado** | `VerifiedCpf` | CPF validado no cadastro, guardado cifrado, com um código à parte para busca | Identidade | Não sai da Identidade: os outros contextos usam o id da conta ([ADR 8](../adr/0008-identidade-cpf-verificado.md)) |
 | **Dinheiro** | `Money` | Valor monetário (nunca `double`) | Todos | — |
