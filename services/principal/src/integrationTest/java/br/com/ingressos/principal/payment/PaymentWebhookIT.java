@@ -2,8 +2,10 @@ package br.com.ingressos.principal.payment;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import br.com.ingressos.principal.Login;
 import br.com.ingressos.principal.PrincipalIntegrationTest;
 import br.com.ingressos.principal.StubPspClient;
+import br.com.ingressos.principal.identity.application.AccessTokens;
 import br.com.ingressos.principal.payment.application.PaymentResultService;
 import br.com.ingressos.principal.payment.domain.PspPaymentStatus;
 import com.jayway.jsonpath.JsonPath;
@@ -34,6 +36,9 @@ class PaymentWebhookIT {
 
     /** O segredo padrão da máquina local, o mesmo do PSP falso. */
     private static final String SECRET = "local-dev-webhook-secret";
+
+    @Autowired
+    private AccessTokens tokens;
 
     @Autowired
     private MockMvcTester mvc;
@@ -125,7 +130,7 @@ class PaymentWebhookIT {
     private Pending pendingOrder() {
         psp.respondWith(PspPaymentStatus.PENDING);
         MvcTestResult placed = mvc.post().uri("/orders")
-                .header("X-Buyer-Id", buyer.toString())
+                .header("Authorization", Login.as(tokens, buyer))
                 .header("Idempotency-Key", UUID.randomUUID().toString())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"holdId\": \"" + UUID.randomUUID() + "\"}")
@@ -138,7 +143,7 @@ class PaymentWebhookIT {
     }
 
     private String orderStatus(String orderId) {
-        return read(mvc.get().uri("/orders/" + orderId).header("X-Buyer-Id", buyer.toString()).exchange(), "$.status");
+        return read(mvc.get().uri("/orders/" + orderId).header("Authorization", Login.as(tokens, buyer)).exchange(), "$.status");
     }
 
     private MvcTestResult webhook(Signed signed) {
