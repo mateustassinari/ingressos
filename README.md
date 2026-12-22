@@ -16,7 +16,7 @@ O mesmo padrão aparece em agendas de serviços públicos, em vagas de matrícul
 
 | Serviço | Porta | O que faz |
 | --- | --- | --- |
-| `principal` | 8080 | Monolito modular: catálogo, checkout (pedido e saga) e pagamento (PSP e webhook) |
+| `principal` | 8080 | Monolito modular: identidade (conta e login), catálogo, checkout (pedido e saga) e pagamento (PSP e webhook) |
 | `inventory` | 8081 | Estoque e reserva de assentos, sem assento duplicado |
 | `notification` | 8082 | Lê os eventos e envia os e-mails por uma fila de trabalho (em Kotlin) |
 | `fake-psp` | 8090 | Meio de pagamento falso: aprova, recusa, demora ou perde o webhook |
@@ -45,9 +45,22 @@ java -jar services/fake-psp/build/libs/fake-psp.jar --spring.profiles.active=dev
 java -jar services/notification/build/libs/notification.jar
 ```
 
-O perfil `dev` dá ao principal e ao PSP falso o mesmo segredo do webhook. Fora da máquina local, o segredo vem da variável `PSP_WEBHOOK_SECRET`, e sem ela os dois não sobem.
+O perfil `dev` traz os segredos da máquina local: o do webhook, igual no principal e no PSP falso, e as chaves que protegem o CPF. Fora dela, cada um vem de uma variável de ambiente (`PSP_WEBHOOK_SECRET`, `IDENTITY_CPF_KEY`, `IDENTITY_CPF_LOOKUP_KEY` e `IDENTITY_SIGNING_KEY`), e sem elas o serviço não sobe.
 
 A API do principal fica em `localhost:8080`, com a documentação interativa em [`/swagger-ui.html`](http://localhost:8080/swagger-ui.html).
+
+### Conta e login
+
+Fazer e consultar pedidos exige login ([ADR 8](docs/adr/0008-identidade-cpf-verificado.md)). A verificação do CPF é falsa: aprova qualquer número com os dígitos certos, menos os que começam com `999`.
+
+```bash
+curl -X POST localhost:8080/accounts -H 'Content-Type: application/json' \
+  -d '{"name": "Ana Exemplo", "email": "ana@exemplo.com", "password": "Ingressos!2027", "cpf": "529.982.247-25"}'
+curl -X POST localhost:8080/accounts/login -H 'Content-Type: application/json' \
+  -d '{"email": "ana@exemplo.com", "password": "Ingressos!2027"}'
+```
+
+O `accessToken` da resposta vale 1 hora e vai no cabeçalho `Authorization: Bearer` dos pedidos. Criar e publicar eventos ainda não exige login.
 
 ### Página de demonstração
 

@@ -27,6 +27,7 @@ include(
     "services:principal",
     "services:principal:catalog",
     "services:principal:checkout",
+    "services:principal:identity",
     "services:principal:payment",
     "libs:architecture",
     "libs:outbox",

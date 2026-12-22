@@ -19,6 +19,7 @@ services/
   principal/          monolito modular (porta 8080): app, config e os módulos abaixo
     catalog/          eventos, sessões, setores e lotes
     checkout/         pedido e saga do pagamento
+    identity/         conta com CPF verificado e login
     payment/          integração com o PSP e o webhook
   inventory/          estoque e reserva de assentos (8081; perfil naive na 8083)
   notification/       e-mails, em Kotlin (8082)
@@ -68,6 +69,7 @@ libs/outbox/**
 services/queue/**
 services/inventory/**
 services/principal/checkout/**
+services/principal/identity/**
 services/principal/payment/**
 services/notification/**
 services/fake-psp/**

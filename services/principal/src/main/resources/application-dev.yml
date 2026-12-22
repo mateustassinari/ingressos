@@ -4,3 +4,14 @@ payment:
   psp:
     # O mesmo segredo do perfil dev do PSP falso.
     webhook-secret: local-dev-webhook-secret
+
+identity:
+  cpf:
+    # Só protegem CPFs falsos da máquina local. O principal recusa estas chaves fora do perfil dev.
+    # Fixas de propósito: se mudassem a cada subida, os CPFs já guardados não abririam mais.
+    encryption-keys:
+      k1: bG9jYWwtZGV2LWNwZi1lbmNyeXB0aW9uLWtleS0wMzI=
+    lookup-key: bG9jYWwtZGV2LWNwZi1sb29rdXAta2V5LW9ubHktMzI=
+  token:
+    # O par de chaves do login é criado ao subir e fica só em memória: reiniciar pede login de novo.
+    generate-key: true

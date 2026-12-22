@@ -6,9 +6,12 @@ dependencies {
     // Módulos do monolito modular: cada um é um subprojeto com a própria fronteira.
     implementation(project(":services:principal:catalog"))
     implementation(project(":services:principal:checkout"))
+    implementation(project(":services:principal:identity"))
     implementation(project(":services:principal:payment"))
 
     implementation(libs.spring.boot.starter.webmvc)
+    // Confere o token de login em cada pedido (ADR 8).
+    implementation(libs.spring.boot.starter.security.oauth2.resource.server)
     // O tratamento de erros conhece as exceções de banco (conflito de versão, índice único).
     implementation(libs.spring.boot.starter.data.jpa)
     // Publicador do outbox: lê a tabela messaging.outbox e envia ao Redpanda (ADR 12).

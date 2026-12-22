@@ -2,10 +2,12 @@ package br.com.ingressos.principal.checkout;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import br.com.ingressos.principal.Login;
 import br.com.ingressos.principal.PrincipalIntegrationTest;
 import br.com.ingressos.principal.StubHoldGateway;
 import br.com.ingressos.principal.StubPspClient;
 import br.com.ingressos.principal.checkout.api.PaymentResults;
+import br.com.ingressos.principal.identity.application.AccessTokens;
 import br.com.ingressos.principal.payment.domain.PspPaymentStatus;
 import com.jayway.jsonpath.JsonPath;
 import java.io.UnsupportedEncodingException;
@@ -38,6 +40,9 @@ class CheckoutApiIT {
 
     @Autowired
     private JdbcClient jdbc;
+
+    @Autowired
+    private AccessTokens tokens;
 
     private final UUID buyer = UUID.randomUUID();
     private final UUID hold = UUID.randomUUID();
@@ -104,19 +109,19 @@ class CheckoutApiIT {
     }
 
     @Test
-    void missingBuyerIsABadRequest() {
+    void orderWithoutLoginIsRefused() {
         MvcTestResult result = mvc.post().uri("/orders")
                 .header("Idempotency-Key", "key-1")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"holdId\": \"" + hold + "\"}")
                 .exchange();
 
-        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(result).hasStatus(HttpStatus.UNAUTHORIZED);
     }
 
     private MvcTestResult place(UUID buyerId, UUID holdId, String key) {
         return mvc.post().uri("/orders")
-                .header("X-Buyer-Id", buyerId.toString())
+                .header("Authorization", Login.as(tokens, buyerId))
                 .header("Idempotency-Key", key)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"holdId\": \"" + holdId + "\"}")
@@ -124,7 +129,7 @@ class CheckoutApiIT {
     }
 
     private MvcTestResult get(UUID buyerId, String orderId) {
-        return mvc.get().uri("/orders/" + orderId).header("X-Buyer-Id", buyerId.toString()).exchange();
+        return mvc.get().uri("/orders/" + orderId).header("Authorization", Login.as(tokens, buyerId)).exchange();
     }
 
     private static Object read(MvcTestResult result, String path) {

@@ -9,6 +9,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import java.net.URI;
+import java.security.Principal;
 import java.time.Instant;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -21,13 +22,12 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Pedidos. O comprador vem do cabeçalho {@code X-Buyer-Id}: provisório, até existir a Identidade; aí ele
- * passa a vir da sessão autenticada.
+ * Pedidos. O comprador é a conta logada: o id vem do token de login, já conferido (ADR 8), e nunca do
+ * corpo nem de outro cabeçalho.
  */
 @RestController
 class OrderController {
 
-    static final String BUYER_HEADER = "X-Buyer-Id";
     static final String IDEMPOTENCY_HEADER = "Idempotency-Key";
     static final String REPLAYED_HEADER = "Idempotent-Replayed";
 
@@ -42,10 +42,10 @@ class OrderController {
      * {@code AWAITING_PAYMENT} se ele ainda vai decidir, {@code NOT_PAID} se recusou ou a reserva venceu.
      */
     @PostMapping("/orders")
-    ResponseEntity<OrderResponse> place(@RequestHeader(BUYER_HEADER) UUID buyer,
+    ResponseEntity<OrderResponse> place(Principal login,
             @RequestHeader(IDEMPOTENCY_HEADER) @Pattern(regexp = "[A-Za-z0-9_.:-]{1,100}") String idempotencyKey,
             @Valid @RequestBody PlaceOrderRequest body) {
-        var placement = checkout.place(new BuyerId(buyer), body.holdId(), idempotencyKey);
+        var placement = checkout.place(buyer(login), body.holdId(), idempotencyKey);
         Order order = placement.order();
         var response = ResponseEntity.created(URI.create("/orders/" + order.id().value()));
         if (placement.replayed()) {
@@ -55,8 +55,12 @@ class OrderController {
     }
 
     @GetMapping("/orders/{id}")
-    OrderResponse find(@RequestHeader(BUYER_HEADER) UUID buyer, @PathVariable UUID id) {
-        return OrderResponse.from(checkout.find(new OrderId(id), new BuyerId(buyer)));
+    OrderResponse find(Principal login, @PathVariable UUID id) {
+        return OrderResponse.from(checkout.find(new OrderId(id), buyer(login)));
+    }
+
+    private static BuyerId buyer(Principal login) {
+        return new BuyerId(UUID.fromString(login.getName()));
     }
 
     record PlaceOrderRequest(@NotNull UUID holdId) {

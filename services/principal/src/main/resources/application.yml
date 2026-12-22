@@ -24,10 +24,11 @@ spring:
   flyway:
     # Cada módulo tem schema e pasta de migrações próprios; messaging guarda o outbox do serviço.
     # O histórico de migrações fica no primeiro schema da lista.
-    schemas: catalog,messaging,checkout,payment
+    schemas: catalog,messaging,checkout,payment,identity
     locations: >-
       classpath:db/migration/catalog,classpath:db/migration/messaging,
-      classpath:db/migration/checkout,classpath:db/migration/payment
+      classpath:db/migration/checkout,classpath:db/migration/payment,
+      classpath:db/migration/identity
   kafka:
     # Redpanda local (infra/compose.yaml); em outro ambiente, vem da variável.
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:19092}
@@ -44,6 +45,26 @@ messaging:
       enabled: true
       # Um evento leva, no máximo, este tempo para sair do banco.
       interval: PT0.5S
+
+identity:
+  cpf:
+    # Chaves do CPF, em Base64, com 32 bytes cada (ADR 8). Sem valor padrão: sem elas, o principal não sobe.
+    # Na máquina local, o perfil dev (application-dev.yml) define as dele.
+    # Qual das chaves cifra os CPFs novos. Numa troca, a antiga fica na lista até o último CPF ser recifrado.
+    active-key: k1
+    encryption-keys:
+      k1: ${IDENTITY_CPF_KEY:}
+    lookup-key: ${IDENTITY_CPF_LOOKUP_KEY:}
+  cpf-verification:
+    # O fornecedor é falso. Com false, simula a queda dele: ninguém cria conta, e quem já tem segue.
+    available: ${CPF_VERIFICATION_AVAILABLE:true}
+  token:
+    validity: PT1H
+    # Par de chaves P-256 em formato JWK, com kid (ADR 14).
+    signing-key: ${IDENTITY_SIGNING_KEY:}
+    # Chaves públicas antigas que ainda conferem tokens já entregues, durante uma troca.
+    retired-keys: ${IDENTITY_RETIRED_KEYS:}
+    generate-key: false
 
 checkout:
   inventory:
