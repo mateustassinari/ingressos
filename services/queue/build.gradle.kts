@@ -1,3 +1,23 @@
 plugins {
     id("ingressos.spring-service")
 }
+
+dependencies {
+    implementation(project(":libs:shared"))
+
+    implementation(libs.spring.boot.starter.webmvc)
+    implementation(libs.spring.boot.starter.validation)
+    // Confere o token de login sozinha, com a chave pública da Identidade (ADR 8).
+    implementation(libs.spring.boot.starter.security.oauth2.resource.server)
+    // SQL explícito com JdbcClient: a posição, o índice único e o evento ficam visíveis no código (ADR 6).
+    implementation(libs.spring.boot.starter.jdbc)
+    implementation(libs.spring.boot.starter.flyway)
+    implementation(libs.flyway.database.postgresql)
+    // Consome os eventos do catálogo e publica os da fila (ADR 12).
+    implementation(project(":libs:outbox"))
+    implementation(libs.spring.boot.starter.kafka)
+    runtimeOnly(libs.postgresql)
+
+    integrationTestImplementation(project(":libs:testing"))
+    integrationTestImplementation(libs.spring.boot.starter.webmvc.test)
+}

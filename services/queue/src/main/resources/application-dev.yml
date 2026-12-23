@@ -1,0 +1,5 @@
+# Perfil para rodar na máquina local (--spring.profiles.active=dev). Nunca ative em outro ambiente.
+queue:
+  human-verification:
+    # Aprova todo mundo, menos os tokens que começam com "robot". Só este perfil aceita o falso.
+    provider: fake

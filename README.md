@@ -4,7 +4,7 @@
 
 Plataforma de venda de ingressos para eventos de alta demanda, construída para concorrência, consistência e sistemas distribuídos em Java.
 
-> **Status:** fundação pronta. Uma compra atravessa o sistema inteiro: o catálogo publica a sessão, o Inventário monta o estoque e reserva os assentos, o Checkout cobra no PSP, o webhook confirma, os assentos são vendidos e a Notificação envia o e-mail. A sala de espera (`queue`) ainda é só um esqueleto.
+> **Status:** fundação pronta. Uma compra atravessa o sistema inteiro: o catálogo publica a sessão, o Inventário monta o estoque e reserva os assentos, o Checkout cobra no PSP, o webhook confirma, os assentos são vendidos e a Notificação envia o e-mail. A sala de espera (`queue`) já dá e guarda os lugares; chamar as pessoas para comprar vem a seguir.
 
 ## O problema
 
@@ -20,7 +20,7 @@ O mesmo padrão aparece em agendas de serviços públicos, em vagas de matrícul
 | `inventory` | 8081 | Estoque e reserva de assentos, sem assento duplicado |
 | `notification` | 8082 | Lê os eventos e envia os e-mails por uma fila de trabalho (em Kotlin) |
 | `fake-psp` | 8090 | Meio de pagamento falso: aprova, recusa, demora ou perde o webhook |
-| `queue` | — | Sala de espera (esqueleto) |
+| `queue` | 8085 | Sala de espera: um lugar por conta, por ordem de chegada |
 | `demo` | 8084 | Página que abre uma venda e mostra o assento duplicado e o lote que não volta |
 
 Os serviços trocam eventos pelo Redpanda, com outbox ([ADR 12](docs/adr/0012-redpanda-eventos-sqs-tarefas.md)), e a Notificação usa o SQS como fila, emulado localmente pelo ElasticMQ ([ADR 13](docs/adr/0013-elasticmq-sqs-local.md)).
@@ -43,6 +43,7 @@ java -jar services/principal/build/libs/principal.jar --spring.profiles.active=d
 java -jar services/inventory/build/libs/inventory.jar
 java -jar services/fake-psp/build/libs/fake-psp.jar --spring.profiles.active=dev
 java -jar services/notification/build/libs/notification.jar
+java -jar services/queue/build/libs/queue.jar --spring.profiles.active=dev
 ```
 
 O perfil `dev` traz os segredos da máquina local: o do webhook, igual no principal e no PSP falso, e as chaves que protegem o CPF. Fora dela, cada um vem de uma variável de ambiente (`PSP_WEBHOOK_SECRET`, `IDENTITY_CPF_KEY`, `IDENTITY_CPF_LOOKUP_KEY` e `IDENTITY_SIGNING_KEY`), e sem elas o serviço não sobe.
@@ -61,6 +62,17 @@ curl -X POST localhost:8080/accounts/login -H 'Content-Type: application/json' \
 ```
 
 O `accessToken` da resposta vale 1 hora e vai no cabeçalho `Authorization: Bearer` dos pedidos. Criar e publicar eventos ainda não exige login.
+
+### Sala de espera
+
+Publicar uma sessão pelo principal cria a sala dela na Fila. `GET localhost:8085/event-days/{id}/waiting-room` diz quando ela abre. Com a sala aberta, a pessoa entra com o token de login:
+
+```bash
+curl -X POST localhost:8085/event-days/{id}/queue-position -H 'Authorization: Bearer {accessToken}' \
+  -H 'Content-Type: application/json' -d '{"verificationToken": "qualquer-texto"}'
+```
+
+A resposta traz quantas pessoas estão à frente e em quantos segundos perguntar de novo, com `GET` no mesmo endereço. No perfil `dev`, a verificação humana é falsa: recusa os tokens que começam com `robot` e aprova os outros. Fora dele, a Fila não sobe sem um fornecedor de verdade ([ADR 7](docs/adr/0007-verificacao-humana-comprada.md)).
 
 ### Página de demonstração
 

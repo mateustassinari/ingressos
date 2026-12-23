@@ -24,7 +24,7 @@ services/
   inventory/          estoque e reserva de assentos (8081; perfil naive na 8083)
   notification/       e-mails, em Kotlin (8082)
   fake-psp/           meio de pagamento falso (8090)
-  queue/              sala de espera (esqueleto)
+  queue/              sala de espera (8085)
   demo/               página de demonstração da abertura de venda (8084)
 libs/                 architecture (regras), outbox, shared (Money), testing (containers e contratos)
 build-logic/          plugins de convenção do Gradle
