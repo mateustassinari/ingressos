@@ -3,7 +3,6 @@ package br.com.ingressos.queue.application;
 import br.com.ingressos.queue.domain.AccountId;
 import br.com.ingressos.queue.domain.EventDayId;
 import br.com.ingressos.queue.domain.PositionId;
-import br.com.ingressos.queue.domain.PositionStatus;
 import br.com.ingressos.queue.domain.QueuePosition;
 import java.time.Instant;
 import java.util.Optional;
@@ -21,7 +20,7 @@ public interface QueuePositions {
     /** A posição mais recente da conta nesta sala, mesmo que descartada. */
     Optional<QueuePosition> findLatest(EventDayId eventDayId, AccountId accountId);
 
-    /** Quantas posições válidas têm número menor. */
+    /** Quantas pessoas ainda não chamadas estão antes desta na fila. */
     long countAhead(QueuePosition position);
 
     /**
@@ -36,7 +35,7 @@ public interface QueuePositions {
      * Grava o resultado da verificação começada em {@code startedAt}. O de uma verificação que já foi trocada
      * por outra não muda nada.
      */
-    void finishVerification(PositionId id, Instant startedAt, PositionStatus result);
+    void finishVerification(PositionId id, Instant startedAt, boolean human);
 
     /** O fornecedor não respondeu: a posição continua pendente, à espera de outro token. */
     void cancelVerification(PositionId id, Instant startedAt);

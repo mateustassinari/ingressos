@@ -2,7 +2,12 @@ package br.com.ingressos.queue.adapter.events;
 
 import br.com.ingressos.outbox.OutboxWriter;
 import br.com.ingressos.queue.application.QueueEventPublisher;
-import br.com.ingressos.queue.domain.QueuePositionAssigned;
+import br.com.ingressos.queue.domain.QueueDomainEvent;
+import br.com.ingressos.queue.domain.QueueDomainEvent.BuyerAdmitted;
+import br.com.ingressos.queue.domain.QueueDomainEvent.QueuePositionAssigned;
+import br.com.ingressos.queue.domain.QueueDomainEvent.QueuePositionCalled;
+import br.com.ingressos.queue.domain.QueueDomainEvent.QueuePositionDropped;
+import br.com.ingressos.queue.domain.QueueDomainEvent.QueuePositionRequeued;
 import java.time.Instant;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
@@ -25,15 +30,40 @@ class OutboxQueueEventPublisher implements QueueEventPublisher {
         this.json = json;
     }
 
-    /** O contrato, separado do domínio. Sem o id da conta: quem mede a fila não precisa saber quem é. */
+    // Os contratos, separados do domínio. O de chegada vai sem o id da conta: quem mede a fila não precisa saber
+    // quem é. Os outros levam, porque a Notificação avisa a pessoa.
+
     record QueuePositionAssignedV1(UUID eventDayId, UUID positionId, long number, Instant arrivedAt) {
     }
 
+    record QueuePositionCalledV1(UUID eventDayId, UUID positionId, UUID accountId, Instant confirmBy,
+            boolean lastChance) {
+    }
+
+    record QueuePositionRequeuedV1(UUID eventDayId, UUID positionId, UUID accountId) {
+    }
+
+    record QueuePositionDroppedV1(UUID eventDayId, UUID positionId, UUID accountId) {
+    }
+
+    record BuyerAdmittedV1(UUID eventDayId, UUID positionId, UUID accountId, Instant admittedAt) {
+    }
+
     @Override
-    public void publish(QueuePositionAssigned event) {
-        var message = new QueuePositionAssignedV1(event.eventDayId().value(), event.positionId().value(),
-                event.number(), event.arrivedAt());
-        outbox.append(TOPIC, event.eventDayId().value().toString(), "QueuePositionAssigned", 1,
-                json.writeValueAsString(message));
+    public void publish(QueueDomainEvent event) {
+        UUID day = event.eventDayId().value();
+        Object message = switch (event) {
+            case QueuePositionAssigned e ->
+                    new QueuePositionAssignedV1(day, e.positionId().value(), e.number(), e.arrivedAt());
+            case QueuePositionCalled e -> new QueuePositionCalledV1(day, e.positionId().value(),
+                    e.accountId().value(), e.confirmBy(), e.lastChance());
+            case QueuePositionRequeued e ->
+                    new QueuePositionRequeuedV1(day, e.positionId().value(), e.accountId().value());
+            case QueuePositionDropped e ->
+                    new QueuePositionDroppedV1(day, e.positionId().value(), e.accountId().value());
+            case BuyerAdmitted e ->
+                    new BuyerAdmittedV1(day, e.positionId().value(), e.accountId().value(), e.admittedAt());
+        };
+        outbox.append(TOPIC, day.toString(), event.getClass().getSimpleName(), 1, json.writeValueAsString(message));
     }
 }

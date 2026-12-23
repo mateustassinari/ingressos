@@ -1,5 +1,6 @@
 package br.com.ingressos.queue.adapter.web;
 
+import br.com.ingressos.queue.application.NotYourTurnException;
 import br.com.ingressos.queue.application.VerificationTokenReusedException;
 import br.com.ingressos.queue.application.WaitingRoomClosedException;
 import br.com.ingressos.shared.NotFoundException;
@@ -25,6 +26,11 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler
     ProblemDetail tokenReused(VerificationTokenReusedException e) {
         return problem(HttpStatus.UNPROCESSABLE_CONTENT, "Verificação já usada", e.getMessage());
+    }
+
+    @ExceptionHandler
+    ProblemDetail notYourTurn(NotYourTurnException e) {
+        return problem(HttpStatus.CONFLICT, "Não é a sua vez", e.getMessage());
     }
 
     @ExceptionHandler

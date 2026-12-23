@@ -2,8 +2,8 @@ package br.com.ingressos.queue.application;
 
 import br.com.ingressos.queue.domain.AccountId;
 import br.com.ingressos.queue.domain.EventDayId;
+import br.com.ingressos.queue.domain.QueueDomainEvent.QueuePositionAssigned;
 import br.com.ingressos.queue.domain.QueuePosition;
-import br.com.ingressos.queue.domain.QueuePositionAssigned;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;

@@ -1,7 +1,6 @@
 package br.com.ingressos.queue.application;
 
 import br.com.ingressos.queue.domain.PositionId;
-import br.com.ingressos.queue.domain.PositionStatus;
 import java.time.Instant;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Semaphore;
@@ -37,8 +36,7 @@ public class HumanVerifier {
     private void verify(PositionId position, Instant startedAt, String token) {
         turns.acquireUninterruptibly();
         try {
-            boolean human = verification.isHuman(token);
-            positions.finishVerification(position, startedAt, human ? PositionStatus.WAITING : PositionStatus.DROPPED);
+            positions.finishVerification(position, startedAt, verification.isHuman(token));
         } catch (HumanVerificationUnavailableException e) {
             LOG.warn("Verificação humana indisponível; a posição {} continua pendente: {}", position.value(),
                     e.getMessage());

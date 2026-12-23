@@ -12,6 +12,7 @@ import jakarta.validation.constraints.Size;
 import java.security.Principal;
 import java.time.Instant;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -53,6 +54,12 @@ class WaitingRoomController {
         return PlaceResponse.from(waitingRooms.find(new EventDayId(id), account(login)));
     }
 
+    /** O "estou aqui, quero comprar" de quem foi chamado. */
+    @PostMapping("/event-days/{id}/queue-position/presence")
+    PlaceResponse confirmPresence(Principal login, @PathVariable UUID id) {
+        return PlaceResponse.from(waitingRooms.confirmPresence(new EventDayId(id), account(login)));
+    }
+
     private static AccountId account(Principal login) {
         return new AccountId(UUID.fromString(login.getName()));
     }
@@ -69,11 +76,14 @@ class WaitingRoomController {
     record RoomResponse(boolean open, Instant opensAt, Instant salesOpenAt, Instant serverTime) {
     }
 
-    record PlaceResponse(String status, long peopleAhead, boolean needsVerification, long askAgainInSeconds) {
+    /** @param secondsToConfirm para a contagem regressiva de quem foi chamado, sem depender do relógio da pessoa */
+    record PlaceResponse(String status, long peopleAhead, boolean needsVerification, long secondsToConfirm,
+            boolean lastChance, @Nullable String dropReason, long askAgainInSeconds) {
 
         static PlaceResponse from(Place place) {
             return new PlaceResponse(place.status().name(), place.peopleAhead(), place.needsVerification(),
-                    place.askAgainIn().toSeconds());
+                    place.timeToConfirm().toSeconds(), place.lastChance(),
+                    place.dropReason() == null ? null : place.dropReason().name(), place.askAgainIn().toSeconds());
         }
     }
 }

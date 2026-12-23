@@ -38,6 +38,17 @@ queue:
     # Chaves públicas que conferem o token de login. Ficam em memória: com o principal fora do ar, quem já
     # está logado continua entrando na sala.
     keys-url: ${IDENTITY_KEYS_URL:http://localhost:8080/.well-known/identity-keys.json}
+  calling:
+    enabled: true
+    # Valores de partida: serão revistos com o teste de carga.
+    # Pessoas chamadas por segundo em cada sala. É o que protege o Inventário do pico.
+    people-per-second: 5
+    # Quanto tempo a pessoa tem para confirmar que está ali.
+    presence-window: PT2M
+    # Quem falta à primeira chamada volta a ser chamado depois desta quantidade de pessoas.
+    second-chance-after: 1500
+    # De quanto em quanto tempo a fila anda e as chamadas vencidas são tratadas.
+    interval: PT1S
   human-verification:
     # Quem diz se é gente ou robô (ADR 7). Sem valor padrão: sem fornecedor, o serviço não sobe, para a sala
     # nunca abrir sem verificação. O perfil dev usa o falso.

@@ -17,7 +17,11 @@ import org.springframework.test.context.ActiveProfiles;
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
-@SpringBootTest(properties = "messaging.outbox.publishing.enabled=false")
+@SpringBootTest(properties = {
+        "messaging.outbox.publishing.enabled=false",
+        // Os testes chamam as pessoas quando querem, com um recuo que cabe numa fila pequena.
+        "queue.calling.enabled=false",
+        "queue.calling.second-chance-after=3"})
 @ActiveProfiles("dev")
 @AutoConfigureMockMvc
 @Import({PostgresTestConfiguration.class, RedpandaTestConfiguration.class, TestQueueConfiguration.class})

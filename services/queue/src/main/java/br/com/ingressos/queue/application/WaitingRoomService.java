@@ -1,9 +1,11 @@
 package br.com.ingressos.queue.application;
 
 import br.com.ingressos.queue.domain.AccountId;
+import br.com.ingressos.queue.domain.DropReason;
 import br.com.ingressos.queue.domain.EventDayId;
 import br.com.ingressos.queue.domain.PollingInterval;
 import br.com.ingressos.queue.domain.PositionStatus;
+import br.com.ingressos.queue.domain.QueueDomainEvent.BuyerAdmitted;
 import br.com.ingressos.queue.domain.QueuePosition;
 import br.com.ingressos.queue.domain.WaitingRoom;
 import br.com.ingressos.shared.NotFoundException;
@@ -11,7 +13,9 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /** Entrar na sala de espera e acompanhar o próprio lugar (ADR 6). */
 @Service
@@ -21,15 +25,19 @@ public class WaitingRoomService {
     private final QueuePositions positions;
     private final Arrivals arrivals;
     private final HumanVerifier verifier;
+    private final CallingLine line;
+    private final QueueEventPublisher events;
     private final VerificationSettings settings;
     private final Clock clock;
 
     WaitingRoomService(WaitingRooms rooms, QueuePositions positions, Arrivals arrivals, HumanVerifier verifier,
-            VerificationSettings settings, Clock clock) {
+            CallingLine line, QueueEventPublisher events, VerificationSettings settings, Clock clock) {
         this.rooms = rooms;
         this.positions = positions;
         this.arrivals = arrivals;
         this.verifier = verifier;
+        this.line = line;
+        this.events = events;
         this.settings = settings;
         this.clock = clock;
     }
@@ -37,11 +45,15 @@ public class WaitingRoomService {
     /**
      * O que a pessoa vê do próprio lugar.
      *
-     * @param peopleAhead quantas pessoas com lugar válido chegaram antes
+     * @param peopleAhead quantas pessoas ainda não chamadas estão na frente
      * @param needsVerification se a página precisa pedir a verificação humana de novo
+     * @param timeToConfirm quanto falta para confirmar presença; zero para quem não está sendo chamado
+     * @param lastChance se a pessoa já faltou a uma chamada
+     * @param dropReason por que perdeu o lugar
      * @param askAgainIn quando a página deve perguntar outra vez
      */
-    public record Place(PositionStatus status, long peopleAhead, boolean needsVerification, Duration askAgainIn) {
+    public record Place(PositionStatus status, long peopleAhead, boolean needsVerification, Duration timeToConfirm,
+            boolean lastChance, @Nullable DropReason dropReason, Duration askAgainIn) {
     }
 
     /**
@@ -77,9 +89,26 @@ public class WaitingRoomService {
     }
 
     public Place find(EventDayId eventDayId, AccountId accountId) {
-        return positions.findLatest(eventDayId, accountId)
-                .map(position -> place(position, now()))
-                .orElseThrow(() -> new NotFoundException("Você não está nesta fila."));
+        return place(latest(eventDayId, accountId), now());
+    }
+
+    /**
+     * O "estou aqui" de quem foi chamado. Repetir não muda nada.
+     *
+     * @throws NotYourTurnException se a pessoa não foi chamada ou o prazo passou
+     */
+    @Transactional
+    public Place confirmPresence(EventDayId eventDayId, AccountId accountId) {
+        Instant now = now();
+        QueuePosition position = latest(eventDayId, accountId);
+        if (position.status() != PositionStatus.ADMITTED) {
+            // Quem decide é a atualização: ela não vale se o prazo venceu ou a chamada já foi tratada.
+            if (!position.canConfirm(now) || !line.admit(position.id(), now)) {
+                throw new NotYourTurnException();
+            }
+            events.publish(new BuyerAdmitted(eventDayId, position.id(), accountId, now));
+        }
+        return place(latest(eventDayId, accountId), now);
     }
 
     public Room describe(EventDayId eventDayId) {
@@ -94,9 +123,17 @@ public class WaitingRoomService {
     }
 
     private Place place(QueuePosition position, Instant now) {
-        long ahead = position.status() == PositionStatus.DROPPED ? 0 : positions.countAhead(position);
+        long ahead = position.isInLine() ? positions.countAhead(position) : 0;
+        Instant confirmBy = position.confirmBy();
+        Duration timeToConfirm = confirmBy == null || confirmBy.isBefore(now) ? Duration.ZERO
+                : Duration.between(now, confirmBy);
         return new Place(position.status(), ahead, position.needsVerification(now, settings.abandonedAfter()),
-                PollingInterval.forPeopleAhead(ahead));
+                timeToConfirm, position.lastChance(), position.dropReason(), PollingInterval.forPeopleAhead(ahead));
+    }
+
+    private QueuePosition latest(EventDayId eventDayId, AccountId accountId) {
+        return positions.findLatest(eventDayId, accountId)
+                .orElseThrow(() -> new NotFoundException("Você não está nesta fila."));
     }
 
     private WaitingRoom room(EventDayId eventDayId) {
