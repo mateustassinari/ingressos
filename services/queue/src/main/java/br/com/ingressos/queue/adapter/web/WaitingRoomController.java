@@ -1,0 +1,79 @@
+package br.com.ingressos.queue.adapter.web;
+
+import br.com.ingressos.queue.application.WaitingRoomService;
+import br.com.ingressos.queue.application.WaitingRoomService.Entry;
+import br.com.ingressos.queue.application.WaitingRoomService.Place;
+import br.com.ingressos.queue.application.WaitingRoomService.Room;
+import br.com.ingressos.queue.domain.AccountId;
+import br.com.ingressos.queue.domain.EventDayId;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import java.security.Principal;
+import java.time.Instant;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
+
+/** A sala de espera de uma sessão. O lugar é da conta logada: o id vem do token de login. */
+@RestController
+class WaitingRoomController {
+
+    private final WaitingRoomService waitingRooms;
+
+    WaitingRoomController(WaitingRoomService waitingRooms) {
+        this.waitingRooms = waitingRooms;
+    }
+
+    /** Aberta a todos: a página mostra a contagem regressiva antes do login. */
+    @GetMapping("/event-days/{id}/waiting-room")
+    RoomResponse room(@PathVariable UUID id) {
+        Room room = waitingRooms.describe(new EventDayId(id));
+        return new RoomResponse(room.open(), room.room().opensAt(), room.room().salesOpenAt(), room.serverTime());
+    }
+
+    /**
+     * Entra na fila (201) ou volta para o próprio lugar (200). Repetir não faz perder nem ganhar lugar. Se
+     * {@code needsVerification} vier verdadeiro, a página refaz a verificação e chama de novo.
+     */
+    @PostMapping("/event-days/{id}/queue-position")
+    ResponseEntity<PlaceResponse> enter(Principal login, @PathVariable UUID id, @Valid @RequestBody EnterRequest body) {
+        Entry entry = waitingRooms.enter(new EventDayId(id), account(login), body.verificationToken());
+        return ResponseEntity.status(entry.created() ? HttpStatus.CREATED : HttpStatus.OK)
+                .body(PlaceResponse.from(entry.place()));
+    }
+
+    @GetMapping("/event-days/{id}/queue-position")
+    PlaceResponse find(Principal login, @PathVariable UUID id) {
+        return PlaceResponse.from(waitingRooms.find(new EventDayId(id), account(login)));
+    }
+
+    private static AccountId account(Principal login) {
+        return new AccountId(UUID.fromString(login.getName()));
+    }
+
+    /** O token que a página recebeu do fornecedor da verificação humana. O maior que ele emite tem 2048 letras. */
+    record EnterRequest(@NotBlank @Size(max = 2048) String verificationToken) {
+
+        @Override
+        public String toString() {
+            return "EnterRequest[***]";
+        }
+    }
+
+    record RoomResponse(boolean open, Instant opensAt, Instant salesOpenAt, Instant serverTime) {
+    }
+
+    record PlaceResponse(String status, long peopleAhead, boolean needsVerification, long askAgainInSeconds) {
+
+        static PlaceResponse from(Place place) {
+            return new PlaceResponse(place.status().name(), place.peopleAhead(), place.needsVerification(),
+                    place.askAgainIn().toSeconds());
+        }
+    }
+}

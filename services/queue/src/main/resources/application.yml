@@ -1,3 +1,57 @@
+server:
+  port: ${QUEUE_PORT:8085}
+  # Só a própria máquina alcança o serviço. Num container ou na nuvem, SERVER_ADDRESS=0.0.0.0, com a rede
+  # dizendo quem chega a ele.
+  address: ${SERVER_ADDRESS:127.0.0.1}
+
 spring:
   application:
     name: queue
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    # Valores para a máquina local (infra/compose.yaml); em outro ambiente, vêm das variáveis.
+    url: ${QUEUE_DB_URL:jdbc:postgresql://localhost:5433/queue}
+    username: ${QUEUE_DB_USER:ingressos}
+    password: ${QUEUE_DB_PASSWORD:local-dev}
+  kafka:
+    # Redpanda local (infra/compose.yaml); em outro ambiente, vem da variável.
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:19092}
+    consumer:
+      # Um consumidor novo lê o tópico desde o começo: nenhuma sessão publicada antes fica sem sala.
+      auto-offset-reset: earliest
+      properties:
+        # Quem cria os tópicos é quem os declara (NewTopic), nunca o consumidor ao assinar.
+        allow.auto.create.topics: false
+        # Percebe em até 30 s um tópico que ganhou partições (o padrão é 5 min).
+        metadata.max.age.ms: 30000
+    producer:
+      # O broker só confirma depois de gravar em todas as réplicas.
+      acks: all
+  mvc:
+    problemdetails:
+      enabled: true
+
+queue:
+  identity:
+    # Chaves públicas que conferem o token de login. Ficam em memória: com o principal fora do ar, quem já
+    # está logado continua entrando na sala.
+    keys-url: ${IDENTITY_KEYS_URL:http://localhost:8080/.well-known/identity-keys.json}
+  human-verification:
+    # Quem diz se é gente ou robô (ADR 7). Sem valor padrão: sem fornecedor, o serviço não sobe, para a sala
+    # nunca abrir sem verificação. O perfil dev usa o falso.
+    provider: ${HUMAN_VERIFICATION_PROVIDER:}
+    # Quantas verificações rodam ao mesmo tempo. As outras esperam a vez, sem segurar a resposta da entrada.
+    max-concurrent: 50
+    # Quanto o fornecedor aceita um token; depois disso, a Fila pode esquecer que ele já foi usado.
+    token-validity: PT5M
+    # Uma verificação sem resposta por mais que isso foi perdida (o serviço caiu no meio): a página manda outra.
+    abandoned-after: PT15S
+
+messaging:
+  outbox:
+    publishing:
+      enabled: true
+      # Um evento leva, no máximo, este tempo para sair do banco.
+      interval: PT0.5S
