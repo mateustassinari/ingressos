@@ -44,6 +44,7 @@ class FakePspIT {
 
     @AfterEach
     void realisticAgain() {
+        outage(false);
         behave("{\"decision\": \"APPROVED\", \"immediate\": false, \"webhookDelayMillis\": 2000, \"sendWebhook\": true}");
         webhooks.clear();
     }
@@ -61,6 +62,28 @@ class FakePspIT {
         String again = read(charge("key-1", "order-1"), "$.id");
 
         assertThat(again).isEqualTo(first);
+    }
+
+    /** Derrubado, não cobra nem consulta; de volta, lembra das cobranças de antes. */
+    @Test
+    void outageStopsEverythingUntilItEnds() {
+        behave("{\"decision\": \"APPROVED\", \"immediate\": true, \"webhookDelayMillis\": 0, \"sendWebhook\": true}");
+        String id = read(charge("key-down", "order-down"), "$.id");
+        assertThat(mvc.get().uri("/health")).hasStatus(HttpStatus.OK);
+
+        outage(true);
+        assertThat(mvc.get().uri("/health")).hasStatus(HttpStatus.SERVICE_UNAVAILABLE);
+        assertThat(charge("key-other", "order-other")).hasStatus(HttpStatus.SERVICE_UNAVAILABLE);
+        assertThat(mvc.get().uri("/charges/" + id)).hasStatus(HttpStatus.SERVICE_UNAVAILABLE);
+
+        outage(false);
+        assertThat(mvc.get().uri("/charges/" + id)).hasStatus(HttpStatus.OK);
+        assertThat(read(charge("key-down", "order-down"), "$.id")).isEqualTo(id);
+    }
+
+    private void outage(boolean down) {
+        assertThat(mvc.post().uri("/admin/outage").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"down\": " + down + "}")).hasStatus(HttpStatus.OK);
     }
 
     @Test

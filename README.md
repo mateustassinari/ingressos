@@ -19,7 +19,7 @@ O mesmo padrão aparece em agendas de serviços públicos, em vagas de matrícul
 | `principal` | 8080 | Monolito modular: identidade (conta e login), catálogo, checkout (pedido e saga) e pagamento (PSP e webhook) |
 | `inventory` | 8081 | Estoque e reserva de assentos, sem assento duplicado |
 | `notification` | 8082 | Lê os eventos e envia os e-mails por uma fila de trabalho (em Kotlin) |
-| `fake-psp` | 8090 | Meio de pagamento falso: aprova, recusa, demora ou perde o webhook |
+| `fake-psp` | 8090 | Meio de pagamento falso: aprova, recusa, demora, perde o webhook ou sai do ar |
 | `queue` | 8085 | Sala de espera: um lugar por conta, por ordem de chegada, e a chamada para comprar |
 | `demo` | 8084 | Página que abre uma venda e mostra o assento duplicado e o lote que não volta |
 
@@ -75,6 +75,12 @@ curl -X POST localhost:8085/event-days/{id}/queue-position -H 'Authorization: Be
 A resposta traz quantas pessoas estão à frente e em quantos segundos perguntar de novo, com `GET` no mesmo endereço.
 
 Aberta a venda, a Fila chama 5 pessoas por segundo em cada sala. Quem aparece como `CALLED` tem 2 minutos para confirmar com `POST` em `/event-days/{id}/queue-position/presence`. Quem não confirma volta para trás, cerca de 1.500 pessoas depois, e só tem mais uma chance. Os três valores ficam em `queue.calling`, no `application.yml`.
+
+Se o meio de pagamento cair, a Fila para de chamar em todas as salas ([ADR 10](docs/adr/0010-pausa-da-fila.md)): `paused` vem verdadeiro na posição, ninguém perde o lugar, e quem estava sendo chamado ganha os 2 minutos de novo na volta. O ritmo volta aos poucos, de 1 a 5 pessoas por segundo em 40 segundos. Para ver, derrube o PSP falso e faça pelo menos 5 pagamentos em 10 segundos:
+
+```bash
+curl -X POST localhost:8090/admin/outage -H 'Content-Type: application/json' -d '{"down": true}'   # false traz de volta
+```
 
 Confirmada a presença, a resposta traz o `admissionToken`, que vale 10 minutos (`queue.admission.validity`) e só para aquela sessão ([ADR 14](docs/adr/0014-token-da-fila-assinado.md)). É com ele, e não com o login, que a pessoa reserva direto no Inventário:
 

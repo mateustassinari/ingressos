@@ -1,16 +1,13 @@
 package br.com.ingressos.queue.adapter.messaging;
 
-import br.com.ingressos.outbox.OutboxHeaders;
 import br.com.ingressos.queue.application.WaitingRoomRegistration;
 import br.com.ingressos.queue.domain.EventDayId;
 import br.com.ingressos.queue.domain.WaitingRoom;
 import br.com.ingressos.shared.DomainRuleViolation;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.UUID;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
-import org.apache.kafka.common.header.Header;
 import org.jspecify.annotations.Nullable;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
@@ -47,37 +44,17 @@ class CatalogEventsListener {
 
     @KafkaListener(topics = "catalog.events", groupId = "queue")
     void on(ConsumerRecord<String, String> record) {
-        if (!"EventDayPublished".equals(header(record, OutboxHeaders.EVENT_TYPE))) {
+        EventHeaders headers = EventHeaders.of(record);
+        if (!"EventDayPublished".equals(headers.type())) {
             return;
         }
-        if (!"1".equals(header(record, OutboxHeaders.EVENT_VERSION))) {
-            throw new MalformedEventException(
-                    "Versão de EventDayPublished não suportada: " + header(record, OutboxHeaders.EVENT_VERSION));
-        }
-        UUID eventId = eventId(record);
+        headers.requireVersion("1");
         WaitingRoom room;
         try {
             room = json.readValue(record.value(), EventDayPublishedV1.class).toRoom();
         } catch (JacksonException | DomainRuleViolation e) {
             throw new MalformedEventException("EventDayPublished fora do contrato", e);
         }
-        rooms.register(eventId, room);
-    }
-
-    private static UUID eventId(ConsumerRecord<String, String> record) {
-        String value = header(record, OutboxHeaders.EVENT_ID);
-        try {
-            return UUID.fromString(value);
-        } catch (IllegalArgumentException e) {
-            throw new MalformedEventException("Cabeçalho event-id inválido: " + value, e);
-        }
-    }
-
-    private static String header(ConsumerRecord<String, String> record, String name) {
-        Header header = record.headers().lastHeader(name);
-        if (header == null) {
-            throw new MalformedEventException("Mensagem sem o cabeçalho " + name);
-        }
-        return new String(header.value(), StandardCharsets.UTF_8);
+        rooms.register(headers.id(), room);
     }
 }

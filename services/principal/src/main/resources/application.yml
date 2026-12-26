@@ -89,6 +89,19 @@ payment:
     webhook-secret: ${PSP_WEBHOOK_SECRET:}
     # Assinatura mais velha que isso é recusada: impede reenviar um webhook antigo capturado.
     webhook-tolerance: PT5M
+    # Quando considerar que o PSP caiu (ADR 10): esta proporção de falhas na janela, com um mínimo de chamadas para
+    # uma falha isolada não parar a fila. Valores de partida, a rever com o teste de falhas.
+    circuit-breaker:
+      window: PT10S
+      minimum-calls: 5
+      failure-percentage: 50
+    health:
+      enabled: true
+      # De quanto em quanto tempo a queda é percebida e avisada.
+      check-interval: PT1S
+      # Durante a queda: um teste que não cobra ninguém neste intervalo, e tantas respostas boas seguidas para voltar.
+      probe-interval: PT5S
+      successes-to-close: 3
   polling:
     enabled: true
     # Consulta as cobranças pendentes há mais que isso: o webhook normal chega antes.

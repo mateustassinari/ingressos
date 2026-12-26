@@ -78,17 +78,19 @@ class WaitingRoomController {
     }
 
     /**
+     * @param paused a fila está parada porque o pagamento está instável: a página avisa e desliga o "estou aqui"
      * @param secondsToConfirm para a contagem regressiva de quem foi chamado, sem depender do relógio da pessoa
      * @param admissionToken o token da fila, só para quem está na vez de comprar
      * @param secondsToReserve quanto falta para ele vencer
      */
-    record PlaceResponse(String status, long peopleAhead, boolean needsVerification, long secondsToConfirm,
+    record PlaceResponse(String status, long peopleAhead, boolean paused, boolean needsVerification, long secondsToConfirm,
             boolean lastChance, @Nullable String dropReason, @Nullable String admissionToken, long secondsToReserve,
             long askAgainInSeconds) {
 
         static PlaceResponse from(Place place) {
             Admission admission = place.admission();
-            return new PlaceResponse(place.status().name(), place.peopleAhead(), place.needsVerification(),
+            return new PlaceResponse(place.status().name(), place.peopleAhead(), place.paused(),
+                    place.needsVerification(),
                     place.timeToConfirm().toSeconds(), place.lastChance(),
                     place.dropReason() == null ? null : place.dropReason().name(),
                     admission == null ? null : admission.token(),

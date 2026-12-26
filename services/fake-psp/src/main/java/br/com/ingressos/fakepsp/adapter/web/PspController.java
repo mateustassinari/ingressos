@@ -1,6 +1,7 @@
 package br.com.ingressos.fakepsp.adapter.web;
 
 import br.com.ingressos.fakepsp.application.ChargeNotFoundException;
+import br.com.ingressos.fakepsp.application.PspDownException;
 import br.com.ingressos.fakepsp.application.PspService;
 import br.com.ingressos.fakepsp.domain.Behavior;
 import br.com.ingressos.fakepsp.domain.Charge;
@@ -50,6 +51,20 @@ class PspController {
         return Map.of("refundId", psp.refund(key, body.chargeId()), "status", "SUCCEEDED");
     }
 
+    /** Se o PSP está no ar, sem cobrar ninguém. */
+    @GetMapping("/health")
+    Map<String, String> health() {
+        psp.requireUp();
+        return Map.of("status", "UP");
+    }
+
+    /** Derruba o PSP inteiro, ou o traz de volta. */
+    @PostMapping("/admin/outage")
+    OutageRequest outage(@Valid @RequestBody OutageRequest body) {
+        psp.setDown(body.down());
+        return body;
+    }
+
     /** Muda o comportamento das próximas cobranças. */
     @PostMapping("/admin/behavior")
     BehaviorRequest behave(@Valid @RequestBody BehaviorRequest body) {
@@ -61,6 +76,14 @@ class PspController {
     @ExceptionHandler(ChargeNotFoundException.class)
     ProblemDetail notFound(ChargeNotFoundException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());
+    }
+
+    @ExceptionHandler(PspDownException.class)
+    ProblemDetail down(PspDownException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage());
+    }
+
+    record OutageRequest(@NotNull Boolean down) {
     }
 
     record ChargeRequest(@NotBlank String reference, @Positive long amountCents) {

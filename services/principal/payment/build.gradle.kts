@@ -10,9 +10,11 @@ dependencies {
     api(project(":libs:shared"))
     // Só o pacote api do Checkout: PaymentGateway e PaymentResults.
     implementation(project(":services:principal:checkout"))
-    // Webhooks já processados (ProcessedEvents).
+    // Webhooks já processados (ProcessedEvents) e o outbox do principal.
     implementation(project(":libs:outbox"))
 
+    // Circuit breaker nas chamadas ao PSP (ADR 10).
+    implementation(libs.resilience4j.circuitbreaker)
     implementation(libs.spring.boot.starter.webmvc)
     implementation(libs.spring.boot.starter.data.jpa)
     implementation(libs.spring.boot.starter.flyway)

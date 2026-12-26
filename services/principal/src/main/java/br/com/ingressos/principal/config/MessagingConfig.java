@@ -41,4 +41,10 @@ class MessagingConfig {
     NewTopic checkoutEvents() {
         return TopicBuilder.name("checkout.events").partitions(3).replicas(1).build();
     }
+
+    /** Uma partição: são poucos eventos, e a ordem entre a queda e a volta do PSP importa. */
+    @Bean
+    NewTopic paymentEvents() {
+        return TopicBuilder.name("payment.events").partitions(1).replicas(1).build();
+    }
 }
