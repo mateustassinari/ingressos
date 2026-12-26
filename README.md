@@ -4,7 +4,7 @@
 
 Plataforma de venda de ingressos para eventos de alta demanda, construída para concorrência, consistência e sistemas distribuídos em Java.
 
-> **Status:** fundação pronta. Uma compra atravessa o sistema inteiro: o catálogo publica a sessão, o Inventário monta o estoque e reserva os assentos, o Checkout cobra no PSP, o webhook confirma, os assentos são vendidos e a Notificação envia o e-mail. A sala de espera (`queue`) já dá e guarda os lugares; chamar as pessoas para comprar vem a seguir.
+> **Status:** fundação pronta. Uma compra atravessa o sistema inteiro: o catálogo publica a sessão, o Inventário monta o estoque e reserva os assentos, o Checkout cobra no PSP, o webhook confirma, os assentos são vendidos e a Notificação envia o e-mail. A sala de espera (`queue`) já guarda os lugares e chama as pessoas; a reserva passar a exigir a vez na fila vem a seguir.
 
 ## O problema
 
@@ -20,7 +20,7 @@ O mesmo padrão aparece em agendas de serviços públicos, em vagas de matrícul
 | `inventory` | 8081 | Estoque e reserva de assentos, sem assento duplicado |
 | `notification` | 8082 | Lê os eventos e envia os e-mails por uma fila de trabalho (em Kotlin) |
 | `fake-psp` | 8090 | Meio de pagamento falso: aprova, recusa, demora ou perde o webhook |
-| `queue` | 8085 | Sala de espera: um lugar por conta, por ordem de chegada |
+| `queue` | 8085 | Sala de espera: um lugar por conta, por ordem de chegada, e a chamada para comprar |
 | `demo` | 8084 | Página que abre uma venda e mostra o assento duplicado e o lote que não volta |
 
 Os serviços trocam eventos pelo Redpanda, com outbox ([ADR 12](docs/adr/0012-redpanda-eventos-sqs-tarefas.md)), e a Notificação usa o SQS como fila, emulado localmente pelo ElasticMQ ([ADR 13](docs/adr/0013-elasticmq-sqs-local.md)).
@@ -72,7 +72,11 @@ curl -X POST localhost:8085/event-days/{id}/queue-position -H 'Authorization: Be
   -H 'Content-Type: application/json' -d '{"verificationToken": "qualquer-texto"}'
 ```
 
-A resposta traz quantas pessoas estão à frente e em quantos segundos perguntar de novo, com `GET` no mesmo endereço. No perfil `dev`, a verificação humana é falsa: recusa os tokens que começam com `robot` e aprova os outros. Fora dele, a Fila não sobe sem um fornecedor de verdade ([ADR 7](docs/adr/0007-verificacao-humana-comprada.md)).
+A resposta traz quantas pessoas estão à frente e em quantos segundos perguntar de novo, com `GET` no mesmo endereço.
+
+Aberta a venda, a Fila chama 5 pessoas por segundo em cada sala. Quem aparece como `CALLED` tem 2 minutos para confirmar com `POST` em `/event-days/{id}/queue-position/presence`. Quem não confirma volta para trás, cerca de 1.500 pessoas depois, e só tem mais uma chance. Os três valores ficam em `queue.calling`, no `application.yml`.
+
+No perfil `dev`, a verificação humana é falsa: recusa os tokens que começam com `robot` e aprova os outros. Fora dele, a Fila não sobe sem um fornecedor de verdade ([ADR 7](docs/adr/0007-verificacao-humana-comprada.md)).
 
 ### Página de demonstração
 

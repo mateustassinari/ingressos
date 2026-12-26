@@ -59,7 +59,7 @@ class WaitingRoomIT {
     void openRoom() {
         clock.reset();
         opensAt = clock.instant();
-        jdbc.sql("INSERT INTO waiting_room VALUES (:day, :opens, :sales)").param("day", day)
+        jdbc.sql("INSERT INTO waiting_room (event_day_id, opens_at, sales_open_at) VALUES (:day, :opens, :sales)").param("day", day)
                 .param("opens", Timestamp.from(opensAt)).param("sales", Timestamp.from(opensAt.plusSeconds(3600)))
                 .update();
     }
@@ -135,6 +135,7 @@ class WaitingRoomIT {
         enter(ana, "robot-" + UUID.randomUUID());
         enter(davi, human());
         awaitStatus(ana, "DROPPED");
+        assertThat(this.<String>read(place(ana), "$.dropReason")).isEqualTo("NOT_HUMAN");
         assertThat(this.<Integer>read(place(davi), "$.peopleAhead")).isZero();
 
         MvcTestResult returned = enter(ana, human());
@@ -209,7 +210,7 @@ class WaitingRoomIT {
     void nobodyEntersBeforeTheRoomOpens() {
         UUID later = UUID.randomUUID();
         Instant opening = clock.instant().plusSeconds(60);
-        jdbc.sql("INSERT INTO waiting_room VALUES (:day, :opens, :sales)").param("day", later)
+        jdbc.sql("INSERT INTO waiting_room (event_day_id, opens_at, sales_open_at) VALUES (:day, :opens, :sales)").param("day", later)
                 .param("opens", Timestamp.from(opening)).param("sales", Timestamp.from(opening.plusSeconds(60))).update();
 
         MvcTestResult early = enter(later, ana, human());

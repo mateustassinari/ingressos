@@ -1,0 +1,19 @@
+package br.com.ingressos.queue.application;
+
+import br.com.ingressos.queue.domain.CallingPace;
+import java.time.Duration;
+
+/**
+ * Como a fila chama. Valores de partida, a rever com o teste de carga.
+ *
+ * @param presenceWindow quanto tempo a pessoa tem para confirmar que está ali
+ * @param secondChanceAfter quantas pessoas passam na frente de quem faltou à primeira chamada
+ */
+public record CallingSettings(CallingPace pace, Duration presenceWindow, int secondChanceAfter) {
+
+    public CallingSettings {
+        if (presenceWindow.isNegative() || presenceWindow.isZero() || secondChanceAfter < 1) {
+            throw new IllegalArgumentException("O prazo de presença e o recuo da segunda chance são positivos");
+        }
+    }
+}
