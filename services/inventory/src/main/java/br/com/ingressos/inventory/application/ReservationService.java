@@ -24,13 +24,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Reservar e liberar assentos: o caminho quente do pico. O comprador chega aqui direto, com o token
- * da fila; o principal não participa.
+ * Reservar e liberar assentos: o caminho quente do pico. O comprador chega direto, sem passar pelo principal, com o
+ * token da fila já conferido.
  */
 @Service
 public class ReservationService {
 
-    private final AdmissionTokenVerifier tokens;
     private final SeatReservations reservations;
     private final IdempotencyKeys idempotencyKeys;
     private final Holds holds;
@@ -38,10 +37,9 @@ public class ReservationService {
     private final Clock clock;
     private final Duration holdDuration;
 
-    public ReservationService(AdmissionTokenVerifier tokens, SeatReservations reservations,
+    public ReservationService(SeatReservations reservations,
             IdempotencyKeys idempotencyKeys, Holds holds, InventoryEventPublisher events, Clock clock,
             @Value("${inventory.hold.duration}") Duration holdDuration) {
-        this.tokens = tokens;
         this.reservations = reservations;
         this.idempotencyKeys = idempotencyKeys;
         this.holds = holds;
@@ -57,10 +55,15 @@ public class ReservationService {
      * <p>Se a chave já foi usada com o mesmo pedido, devolve a reserva que ela gerou, sem reservar
      * de novo. É o caso do app que não recebeu a resposta (timeout) e repetiu o pedido: sem isso, a
      * repetição encontraria os assentos ocupados pela primeira tentativa e diria "indisponível".
+     *
+     * @throws InvalidAdmissionTokenException se o comprador foi chamado para outra sessão
      */
     @Transactional
-    public Reservation reserve(String admissionToken, IdempotencyKey key, SeatRequest request) {
-        BuyerId buyer = tokens.verify(admissionToken);
+    public Reservation reserve(Admission admission, IdempotencyKey key, SeatRequest request) {
+        if (!admission.eventDayId().equals(request.eventDayId())) {
+            throw new InvalidAdmissionTokenException("O token da fila é de outra sessão");
+        }
+        BuyerId buyer = admission.buyer();
         String fingerprint = fingerprint(request);
         Instant now = clock.instant();
 
@@ -90,14 +93,15 @@ public class ReservationService {
     /**
      * O comprador desiste: os assentos voltam ao estoque na hora (ADR 2). Repetir é inofensivo,
      * e liberar uma reserva que já expirou também. Com o pagamento em andamento, não: quem decide o
-     * destino da reserva, a partir daí, é o Checkout.
+     * destino da reserva, a partir daí, é o Checkout. A reserva de outra sessão responde como inexistente.
      */
     @Transactional
-    public void release(String admissionToken, HoldId holdId) {
-        BuyerId buyer = tokens.verify(admissionToken);
-        switch (reservations.release(holdId, buyer)) {
+    public void release(Admission admission, HoldId holdId) {
+        Hold hold = holds.find(holdId)
+                .filter(found -> found.request().eventDayId().equals(admission.eventDayId()))
+                .orElseThrow(() -> new HoldNotFoundException("Reserva não encontrada"));
+        switch (reservations.release(holdId, admission.buyer())) {
             case RELEASED -> {
-                Hold hold = holds.find(holdId).orElseThrow();
                 events.publish(new HoldReleased(holdId, hold.request().eventDayId(),
                         HoldReleased.Reason.BUYER_GAVE_UP));
             }

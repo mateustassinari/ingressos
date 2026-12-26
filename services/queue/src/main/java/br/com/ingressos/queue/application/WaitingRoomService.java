@@ -27,18 +27,23 @@ public class WaitingRoomService {
     private final HumanVerifier verifier;
     private final CallingLine line;
     private final QueueEventPublisher events;
+    private final AdmissionTokens tokens;
     private final VerificationSettings settings;
+    private final CallingSettings calling;
     private final Clock clock;
 
     WaitingRoomService(WaitingRooms rooms, QueuePositions positions, Arrivals arrivals, HumanVerifier verifier,
-            CallingLine line, QueueEventPublisher events, VerificationSettings settings, Clock clock) {
+            CallingLine line, QueueEventPublisher events, AdmissionTokens tokens, VerificationSettings settings,
+            CallingSettings calling, Clock clock) {
         this.rooms = rooms;
         this.positions = positions;
         this.arrivals = arrivals;
         this.verifier = verifier;
         this.line = line;
         this.events = events;
+        this.tokens = tokens;
         this.settings = settings;
+        this.calling = calling;
         this.clock = clock;
     }
 
@@ -50,10 +55,25 @@ public class WaitingRoomService {
      * @param timeToConfirm quanto falta para confirmar presença; zero para quem não está sendo chamado
      * @param lastChance se a pessoa já faltou a uma chamada
      * @param dropReason por que perdeu o lugar
+     * @param admission com o que reservar; nulo para quem não está na vez
      * @param askAgainIn quando a página deve perguntar outra vez
      */
     public record Place(PositionStatus status, long peopleAhead, boolean needsVerification, Duration timeToConfirm,
-            boolean lastChance, @Nullable DropReason dropReason, Duration askAgainIn) {
+            boolean lastChance, @Nullable DropReason dropReason, @Nullable Admission admission,
+            Duration askAgainIn) {
+    }
+
+    /**
+     * O token da fila e quanto falta para ele vencer.
+     *
+     * @param token vai no pedido de reserva ao Inventário; quem o tem reserva no lugar da pessoa
+     */
+    public record Admission(String token, Duration timeToReserve) {
+
+        @Override
+        public String toString() {
+            return "Admission[timeToReserve=" + timeToReserve + "]";
+        }
     }
 
     /**
@@ -100,15 +120,19 @@ public class WaitingRoomService {
     @Transactional
     public Place confirmPresence(EventDayId eventDayId, AccountId accountId) {
         Instant now = now();
-        QueuePosition position = latest(eventDayId, accountId);
-        if (position.status() != PositionStatus.ADMITTED) {
-            // Quem decide é a atualização: ela não vale se o prazo venceu ou a chamada já foi tratada.
-            if (!position.canConfirm(now) || !line.admit(position.id(), now)) {
-                throw new NotYourTurnException();
-            }
+        QueuePosition position = latest(eventDayId, accountId).asOf(now);
+        // Em segundos inteiros, a precisão do token: o prazo do banco e o assinado são o mesmo.
+        Instant until = now.plus(calling.admissionValidity()).truncatedTo(ChronoUnit.SECONDS);
+        // Quem decide é a atualização: ela não vale se o prazo venceu ou a chamada já foi tratada.
+        if (position.canConfirm(now) && line.admit(position.id(), now, until)) {
             events.publish(new BuyerAdmitted(eventDayId, position.id(), accountId, now));
         }
-        return place(latest(eventDayId, accountId), now);
+        // Lida de novo: num clique duplo, o outro pedido pode ter acabado de confirmar.
+        QueuePosition confirmed = latest(eventDayId, accountId).asOf(now);
+        if (confirmed.status() != PositionStatus.ADMITTED) {
+            throw new NotYourTurnException();
+        }
+        return place(confirmed, now);
     }
 
     public Room describe(EventDayId eventDayId) {
@@ -122,13 +146,24 @@ public class WaitingRoomService {
         return positions.deleteTokensExpiredBefore(now());
     }
 
-    private Place place(QueuePosition position, Instant now) {
+    private Place place(QueuePosition stored, Instant now) {
+        QueuePosition position = stored.asOf(now);
         long ahead = position.isInLine() ? positions.countAhead(position) : 0;
         Instant confirmBy = position.confirmBy();
         Duration timeToConfirm = confirmBy == null || confirmBy.isBefore(now) ? Duration.ZERO
                 : Duration.between(now, confirmBy);
         return new Place(position.status(), ahead, position.needsVerification(now, settings.abandonedAfter()),
-                timeToConfirm, position.lastChance(), position.dropReason(), PollingInterval.forPeopleAhead(ahead));
+                timeToConfirm, position.lastChance(), position.dropReason(), admission(position, now),
+                PollingInterval.forPeopleAhead(ahead));
+    }
+
+    private @Nullable Admission admission(QueuePosition position, Instant now) {
+        Instant until = position.admittedUntil();
+        if (position.status() != PositionStatus.ADMITTED || until == null) {
+            return null;
+        }
+        return new Admission(tokens.issue(position.id(), position.eventDayId(), position.accountId(), now, until),
+                Duration.between(now, until));
     }
 
     private QueuePosition latest(EventDayId eventDayId, AccountId accountId) {

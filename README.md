@@ -4,7 +4,7 @@
 
 Plataforma de venda de ingressos para eventos de alta demanda, construída para concorrência, consistência e sistemas distribuídos em Java.
 
-> **Status:** fundação pronta. Uma compra atravessa o sistema inteiro: o catálogo publica a sessão, o Inventário monta o estoque e reserva os assentos, o Checkout cobra no PSP, o webhook confirma, os assentos são vendidos e a Notificação envia o e-mail. A sala de espera (`queue`) já guarda os lugares e chama as pessoas; a reserva passar a exigir a vez na fila vem a seguir.
+> **Status:** fundação pronta. Uma compra atravessa o sistema inteiro: o catálogo publica a sessão, o Inventário monta o estoque e reserva os assentos, o Checkout cobra no PSP, o webhook confirma, os assentos são vendidos e a Notificação envia o e-mail. A sala de espera (`queue`) guarda os lugares e chama as pessoas, e só reserva quem foi chamado.
 
 ## O problema
 
@@ -46,7 +46,7 @@ java -jar services/notification/build/libs/notification.jar
 java -jar services/queue/build/libs/queue.jar --spring.profiles.active=dev
 ```
 
-O perfil `dev` traz os segredos da máquina local: o do webhook, igual no principal e no PSP falso, e as chaves que protegem o CPF. Fora dela, cada um vem de uma variável de ambiente (`PSP_WEBHOOK_SECRET`, `IDENTITY_CPF_KEY`, `IDENTITY_CPF_LOOKUP_KEY` e `IDENTITY_SIGNING_KEY`), e sem elas o serviço não sobe.
+O perfil `dev` traz os segredos da máquina local: o do webhook, igual no principal e no PSP falso, e as chaves que protegem o CPF. As que assinam os tokens de login e da fila são criadas a cada subida. Fora dela, cada um vem de uma variável de ambiente (`PSP_WEBHOOK_SECRET`, `IDENTITY_CPF_KEY`, `IDENTITY_CPF_LOOKUP_KEY`, `IDENTITY_SIGNING_KEY` e `QUEUE_SIGNING_KEY`), e sem elas o serviço não sobe.
 
 A API do principal fica em `localhost:8080`, com a documentação interativa em [`/swagger-ui.html`](http://localhost:8080/swagger-ui.html).
 
@@ -76,6 +76,15 @@ A resposta traz quantas pessoas estão à frente e em quantos segundos perguntar
 
 Aberta a venda, a Fila chama 5 pessoas por segundo em cada sala. Quem aparece como `CALLED` tem 2 minutos para confirmar com `POST` em `/event-days/{id}/queue-position/presence`. Quem não confirma volta para trás, cerca de 1.500 pessoas depois, e só tem mais uma chance. Os três valores ficam em `queue.calling`, no `application.yml`.
 
+Confirmada a presença, a resposta traz o `admissionToken`, que vale 10 minutos (`queue.admission.validity`) e só para aquela sessão ([ADR 14](docs/adr/0014-token-da-fila-assinado.md)). É com ele, e não com o login, que a pessoa reserva direto no Inventário:
+
+```bash
+curl -X POST localhost:8081/event-days/{id}/holds -H 'X-Admission-Token: {admissionToken}' \
+  -H "Idempotency-Key: $(uuidgen)" -H 'Content-Type: application/json' -d '{"section": "Plateia", "seats": ["A1", "A2"]}'
+```
+
+O Inventário confere o token com a chave pública da Fila, que ele guarda em memória. Recarregar a página devolve o token com o mesmo prazo. Quem deixa o prazo passar pode entrar de novo, no fim da fila.
+
 No perfil `dev`, a verificação humana é falsa: recusa os tokens que começam com `robot` e aprova os outros. Fora dele, a Fila não sobe sem um fornecedor de verdade ([ADR 7](docs/adr/0007-verificacao-humana-comprada.md)).
 
 ### Página de demonstração
@@ -90,7 +99,9 @@ java -jar services/inventory/build/libs/inventory.jar --spring.profiles.active=n
 java -jar services/demo/build/libs/demo.jar
 ```
 
-E abra [`localhost:8084`](http://localhost:8084). No WSL, o navegador do Windows só alcança a página se ela escutar em todas as interfaces: suba o `demo` com `SERVER_ADDRESS=0.0.0.0` na frente do comando. A instalação ingênua guarda o estoque no schema `naive` e não publica eventos. O mapa de assentos de cada uma fica em `GET /event-days/{id}/seat-map`.
+Os compradores são simulados e não passam pela Fila: a própria página assina os tokens deles, e o Inventário no perfil `demo` confia só nela.
+
+Abra [`localhost:8084`](http://localhost:8084). No WSL, o navegador do Windows só alcança a página se ela escutar em todas as interfaces: suba o `demo` com `SERVER_ADDRESS=0.0.0.0` na frente do comando. A instalação ingênua guarda o estoque no schema `naive` e não publica eventos. O mapa de assentos de cada uma fica em `GET /event-days/{id}/seat-map`.
 
 ## Documentação
 

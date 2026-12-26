@@ -51,7 +51,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Configuration(proxyBeanMethods = false)
 class SecurityConfig {
 
-    /** O que a Identidade escreve no token de login. O da própria fila terá outro emissor e outro destino. */
+    /** O que a Identidade escreve no token de login. O da própria fila tem outro emissor e outro destino. */
     static final String IDENTITY_ISSUER = "ingressos-identity";
     static final String BUYER_AUDIENCE = "ingressos-buyer";
 
@@ -68,7 +68,8 @@ class SecurityConfig {
         var loginRequired = loginRequired(json);
         return http
                 .authorizeHttpRequests(routes -> routes
-                        .requestMatchers(HttpMethod.GET, "/event-days/*/waiting-room").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/event-days/*/waiting-room", "/.well-known/queue-keys.json")
+                        .permitAll()
                         .requestMatchers("/error").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(server -> server.jwt(withDefaults()).authenticationEntryPoint(loginRequired))

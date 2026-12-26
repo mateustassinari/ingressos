@@ -1,6 +1,7 @@
 package br.com.ingressos.queue.adapter.web;
 
 import br.com.ingressos.queue.application.WaitingRoomService;
+import br.com.ingressos.queue.application.WaitingRoomService.Admission;
 import br.com.ingressos.queue.application.WaitingRoomService.Entry;
 import br.com.ingressos.queue.application.WaitingRoomService.Place;
 import br.com.ingressos.queue.application.WaitingRoomService.Room;
@@ -54,7 +55,7 @@ class WaitingRoomController {
         return PlaceResponse.from(waitingRooms.find(new EventDayId(id), account(login)));
     }
 
-    /** O "estou aqui, quero comprar" de quem foi chamado. */
+    /** O "estou aqui, quero comprar" de quem foi chamado. A resposta traz o token para reservar no Inventário. */
     @PostMapping("/event-days/{id}/queue-position/presence")
     PlaceResponse confirmPresence(Principal login, @PathVariable UUID id) {
         return PlaceResponse.from(waitingRooms.confirmPresence(new EventDayId(id), account(login)));
@@ -76,14 +77,27 @@ class WaitingRoomController {
     record RoomResponse(boolean open, Instant opensAt, Instant salesOpenAt, Instant serverTime) {
     }
 
-    /** @param secondsToConfirm para a contagem regressiva de quem foi chamado, sem depender do relógio da pessoa */
+    /**
+     * @param secondsToConfirm para a contagem regressiva de quem foi chamado, sem depender do relógio da pessoa
+     * @param admissionToken o token da fila, só para quem está na vez de comprar
+     * @param secondsToReserve quanto falta para ele vencer
+     */
     record PlaceResponse(String status, long peopleAhead, boolean needsVerification, long secondsToConfirm,
-            boolean lastChance, @Nullable String dropReason, long askAgainInSeconds) {
+            boolean lastChance, @Nullable String dropReason, @Nullable String admissionToken, long secondsToReserve,
+            long askAgainInSeconds) {
 
         static PlaceResponse from(Place place) {
+            Admission admission = place.admission();
             return new PlaceResponse(place.status().name(), place.peopleAhead(), place.needsVerification(),
                     place.timeToConfirm().toSeconds(), place.lastChance(),
-                    place.dropReason() == null ? null : place.dropReason().name(), place.askAgainIn().toSeconds());
+                    place.dropReason() == null ? null : place.dropReason().name(),
+                    admission == null ? null : admission.token(),
+                    admission == null ? 0 : admission.timeToReserve().toSeconds(), place.askAgainIn().toSeconds());
+        }
+
+        @Override
+        public String toString() {
+            return "PlaceResponse[status=" + status + "]";
         }
     }
 }

@@ -17,6 +17,9 @@ public interface QueuePositions {
      */
     Optional<QueuePosition> append(EventDayId eventDayId, AccountId accountId, Instant now);
 
+    /** Encerra a posição de quem confirmou presença e já passou do prazo para reservar; a conta pode entrar de novo. */
+    void closeTimeOver(EventDayId eventDayId, AccountId accountId, Instant now);
+
     /** A posição mais recente da conta nesta sala, mesmo que descartada. */
     Optional<QueuePosition> findLatest(EventDayId eventDayId, AccountId accountId);
 

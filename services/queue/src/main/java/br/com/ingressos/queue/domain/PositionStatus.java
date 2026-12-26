@@ -8,7 +8,7 @@ public enum PositionStatus {
     WAITING,
     /** Chegou a vez: tem um prazo para confirmar que está ali. */
     CALLED,
-    /** Confirmou presença e pode comprar. */
+    /** Confirmou presença e pode comprar até o prazo do token da fila. */
     ADMITTED,
     /** Perdeu o lugar. Quem voltar entra no fim da fila, com outra posição. */
     DROPPED

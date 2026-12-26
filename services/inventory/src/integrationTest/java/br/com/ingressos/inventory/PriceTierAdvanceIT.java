@@ -3,11 +3,13 @@ package br.com.ingressos.inventory;
 import static br.com.ingressos.inventory.HoldApi.read;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import br.com.ingressos.inventory.application.Admission;
 import br.com.ingressos.inventory.application.HoldExpirationService;
 import br.com.ingressos.inventory.application.IdempotencyKey;
 import br.com.ingressos.inventory.application.NoSeatAvailableException;
 import br.com.ingressos.inventory.application.ReservationService;
 import br.com.ingressos.inventory.application.StockService;
+import br.com.ingressos.inventory.domain.BuyerId;
 import br.com.ingressos.inventory.domain.EventDayId;
 import br.com.ingressos.inventory.domain.SeatLabel;
 import br.com.ingressos.inventory.domain.SeatRequest;
@@ -108,7 +110,7 @@ class PriceTierAdvanceIT {
                 buyers.add(executor.submit(() -> {
                     start.await();
                     try {
-                        reservations.reserve(UUID.randomUUID().toString(),
+                        reservations.reserve(new Admission(BuyerId.random(), eventDay),
                                 new IdempotencyKey(UUID.randomUUID().toString()),
                                 new SeatRequest(eventDay, "Cadeira", List.of(new SeatLabel("A", seat))));
                     } catch (NoSeatAvailableException e) {

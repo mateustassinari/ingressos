@@ -12,10 +12,24 @@ import org.jspecify.annotations.Nullable;
  * @param verifyingSince desde quando há uma verificação humana em andamento
  * @param lastChance já faltou a uma chamada; se faltar de novo, perde o lugar
  * @param confirmBy até quando confirmar presença, para quem foi chamado
+ * @param admittedUntil até quando reservar, para quem confirmou
  */
 public record QueuePosition(PositionId id, EventDayId eventDayId, AccountId accountId, long number,
         @Nullable Long movedTo, PositionStatus status, @Nullable Instant verifyingSince, Instant arrivedAt,
-        boolean lastChance, @Nullable Instant confirmBy, @Nullable DropReason dropReason) {
+        boolean lastChance, @Nullable Instant confirmBy, @Nullable Instant admittedUntil,
+        @Nullable DropReason dropReason) {
+
+    /**
+     * A posição como vale agora. O prazo de quem confirmou acaba sozinho, sem ninguém gravar nada no banco: a partir
+     * dele, a posição conta como perdida.
+     */
+    public QueuePosition asOf(Instant now) {
+        if (status != PositionStatus.ADMITTED || (admittedUntil != null && now.isBefore(admittedUntil))) {
+            return this;
+        }
+        return new QueuePosition(id, eventDayId, accountId, number, movedTo, PositionStatus.DROPPED, verifyingSince,
+                arrivedAt, lastChance, confirmBy, admittedUntil, DropReason.TIME_OVER);
+    }
 
     /** O lugar na ordem da fila. Num empate, quem chegou antes (menor número) vai na frente. */
     public long place() {

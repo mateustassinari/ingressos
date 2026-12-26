@@ -43,7 +43,8 @@ public interface CallingLine {
     /**
      * Confirma a presença, se o prazo ainda não venceu.
      *
+     * @param until até quando a pessoa pode reservar
      * @return false se a posição não estava chamada ou o prazo passou
      */
-    boolean admit(PositionId id, Instant now);
+    boolean admit(PositionId id, Instant now, Instant until);
 }

@@ -1,9 +1,11 @@
 package br.com.ingressos.inventory;
 
+import br.com.ingressos.inventory.application.Admission;
 import br.com.ingressos.inventory.application.IdempotencyKey;
 import br.com.ingressos.inventory.application.NoSeatAvailableException;
 import br.com.ingressos.inventory.application.ReservationService;
 import br.com.ingressos.inventory.application.StockService;
+import br.com.ingressos.inventory.domain.BuyerId;
 import br.com.ingressos.inventory.domain.EventDayId;
 import br.com.ingressos.inventory.domain.SeatLabel;
 import br.com.ingressos.inventory.domain.SeatRequest;
@@ -43,7 +45,7 @@ final class ReservationRace {
                             List.of(new SeatLabel("A", first), new SeatLabel("A", first + 1)));
                     start.await();
                     try {
-                        reservations.reserve(UUID.randomUUID().toString(),
+                        reservations.reserve(new Admission(BuyerId.random(), eventDay),
                                 new IdempotencyKey(UUID.randomUUID().toString()), request);
                     } catch (NoSeatAvailableException e) {
                         // Ninguém livre para este comprador: esperado quando a disputa é justa.

@@ -43,6 +43,6 @@ class WaitingRoomDomainTest {
 
     private static QueuePosition position(PositionStatus status, Instant verifyingSince) {
         return new QueuePosition(PositionId.random(), new EventDayId(UUID.randomUUID()),
-                new AccountId(UUID.randomUUID()), 1, null, status, verifyingSince, NOW, false, null, null);
+                new AccountId(UUID.randomUUID()), 1, null, status, verifyingSince, NOW, false, null, null, null);
     }
 }
