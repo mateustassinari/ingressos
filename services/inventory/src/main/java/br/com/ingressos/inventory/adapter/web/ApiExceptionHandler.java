@@ -1,5 +1,6 @@
 package br.com.ingressos.inventory.adapter.web;
 
+import br.com.ingressos.inventory.application.AdmissionCheckUnavailableException;
 import br.com.ingressos.inventory.application.EventDayNotFoundException;
 import br.com.ingressos.inventory.application.HoldNotActiveException;
 import br.com.ingressos.inventory.application.HoldNotFoundException;
@@ -27,6 +28,12 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(InvalidAdmissionTokenException.class)
     ProblemDetail invalidToken(InvalidAdmissionTokenException e) {
         return problem(HttpStatus.UNAUTHORIZED, "Token da fila inválido", e.getMessage());
+    }
+
+    /** Sem a chave da Fila, a resposta é "tente de novo", e não "o seu token não vale". */
+    @ExceptionHandler(AdmissionCheckUnavailableException.class)
+    ProblemDetail checkUnavailable(AdmissionCheckUnavailableException e) {
+        return problem(HttpStatus.SERVICE_UNAVAILABLE, "Reserva indisponível", e.getMessage());
     }
 
     /** Ninguém dos pedidos estava livre: o comprador escolhe outros assentos. */

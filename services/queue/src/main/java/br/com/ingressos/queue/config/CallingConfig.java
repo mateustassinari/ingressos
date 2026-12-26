@@ -13,7 +13,9 @@ class CallingConfig {
     @Bean
     CallingSettings callingSettings(@Value("${queue.calling.people-per-second}") int peoplePerSecond,
             @Value("${queue.calling.presence-window}") Duration presenceWindow,
-            @Value("${queue.calling.second-chance-after}") int secondChanceAfter) {
-        return new CallingSettings(new CallingPace(peoplePerSecond), presenceWindow, secondChanceAfter);
+            @Value("${queue.calling.second-chance-after}") int secondChanceAfter,
+            AdmissionProperties admission) {
+        return new CallingSettings(new CallingPace(peoplePerSecond), presenceWindow, admission.validity(),
+                secondChanceAfter);
     }
 }

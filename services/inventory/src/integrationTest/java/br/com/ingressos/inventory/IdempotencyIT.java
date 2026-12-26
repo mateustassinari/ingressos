@@ -3,9 +3,11 @@ package br.com.ingressos.inventory;
 import static br.com.ingressos.inventory.HoldApi.read;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import br.com.ingressos.inventory.application.Admission;
 import br.com.ingressos.inventory.application.IdempotencyKey;
 import br.com.ingressos.inventory.application.ReservationService;
 import br.com.ingressos.inventory.application.StockService;
+import br.com.ingressos.inventory.domain.BuyerId;
 import br.com.ingressos.inventory.domain.EventDayId;
 import br.com.ingressos.inventory.domain.SeatLabel;
 import br.com.ingressos.inventory.domain.SeatRequest;
@@ -117,7 +119,7 @@ class IdempotencyIT {
             for (int i = 0; i < 20; i++) {
                 attempts.add(executor.submit(() -> {
                     start.await();
-                    return reservations.reserve(buyer.toString(), key, request);
+                    return reservations.reserve(new Admission(new BuyerId(buyer), eventDay), key, request);
                 }));
             }
             start.countDown();

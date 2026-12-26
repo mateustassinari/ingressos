@@ -22,6 +22,13 @@ class DemoApplicationIT {
         assertThat(mvc.get().uri("/index.html")).hasStatusOk().bodyText().contains("Abrir a venda");
     }
 
+    /** É daqui que o Inventário do perfil demo busca a chave dos compradores simulados. */
+    @Test
+    void publishesOnlyThePublicKey() {
+        assertThat(mvc.get().uri("/.well-known/queue-keys.json")).hasStatusOk().bodyText()
+                .contains("\"kid\"").doesNotContain("\"d\"");
+    }
+
     @Test
     void unknownSceneIsNotFound() {
         assertThat(mvc.get().uri("/api/scenes/" + UUID.randomUUID()))

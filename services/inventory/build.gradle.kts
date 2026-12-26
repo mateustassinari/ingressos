@@ -7,6 +7,8 @@ dependencies {
 
     implementation(libs.spring.boot.starter.webmvc)
     implementation(libs.spring.boot.starter.validation)
+    // Confere sozinho o token da fila, com a chave pública da Fila (ADR 14).
+    implementation(libs.spring.security.oauth2.jose)
     // SQL explícito com JdbcClient: o lock (ou a falta dele) fica visível no código.
     implementation(libs.spring.boot.starter.jdbc)
     implementation(libs.spring.boot.starter.flyway)

@@ -12,6 +12,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import br.com.ingressos.demo.application.Inventory;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -28,7 +29,7 @@ class HttpInventoryTest {
 
     private final RestClient.Builder builder = RestClient.builder().baseUrl("http://inventory");
     private final MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
-    private final HttpInventory inventory = new HttpInventory(builder.build());
+    private final HttpInventory inventory = new HttpInventory(builder.build(), new SimulatedQueue(Clock.systemUTC()));
     private final UUID day = UUID.randomUUID();
 
     @Test
@@ -37,7 +38,7 @@ class HttpInventoryTest {
         String body = "{\"holdId\": \"" + id + "\", \"expiresAt\": \"2026-12-15T12:00:20Z\"}";
         server.expect(requestTo("http://inventory/event-days/" + day + "/holds"))
                 .andExpect(method(HttpMethod.POST))
-                .andExpect(header("X-Admission-Token", matchesPattern("[0-9a-f-]{36}")))
+                .andExpect(header("X-Admission-Token", matchesPattern("[\\w-]+\\.[\\w-]+\\.[\\w-]+")))
                 .andExpect(header("Idempotency-Key", matchesPattern("[0-9a-f-]{36}")))
                 .andExpect(content().json("{\"section\": \"Plateia\", \"seats\": [\"A1\", \"A2\"]}"))
                 .andRespond(withStatus(HttpStatus.CREATED).contentType(MediaType.APPLICATION_JSON).body(body));

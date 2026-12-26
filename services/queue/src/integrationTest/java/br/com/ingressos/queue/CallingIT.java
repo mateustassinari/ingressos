@@ -137,9 +137,9 @@ class CallingIT {
         assertThat(confirm(ana)).as("repetir não muda nada").hasStatus(HttpStatus.OK);
         assertThat(events("BuyerAdmitted")).isEqualTo(1);
 
-        clock.advance(Duration.ofMinutes(10));
+        clock.advance(Duration.ofMinutes(5));
         calling.expireCalls();
-        assertThat(this.<String>read(place(ana), "$.status")).as("quem confirmou não vence mais").isEqualTo("ADMITTED");
+        assertThat(this.<String>read(place(ana), "$.status")).as("o prazo de presença não vale mais").isEqualTo("ADMITTED");
     }
 
     /** O prazo vale mesmo antes de a tarefa tratar a chamada vencida. */

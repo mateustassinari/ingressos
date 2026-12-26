@@ -86,7 +86,7 @@ class HoldApiIT {
     @Test
     void missingIdempotencyKeyIsABadRequest() {
         MvcTestResult result = mvc.post().uri("/event-days/" + eventDay.value() + "/holds")
-                .header("X-Admission-Token", UUID.randomUUID().toString())
+                .header("X-Admission-Token", StubQueue.admit(UUID.randomUUID(), eventDay.value()))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"section\": \"Cadeira\", \"seats\": [\"A8\"]}")
                 .exchange();

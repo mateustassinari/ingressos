@@ -35,6 +35,10 @@ spring:
       enabled: true
 
 inventory:
+  queue:
+    # Chaves públicas que conferem o token da fila. Ficam em memória: com a Fila fora do ar, quem já foi chamado
+    # continua reservando.
+    keys-url: ${QUEUE_KEYS_URL:http://localhost:8085/.well-known/queue-keys.json}
   catalog-events:
     # Grupo de consumo do tópico do catálogo. Cada instalação do Inventário tem o seu e lê todas as sessões.
     group-id: inventory

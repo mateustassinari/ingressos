@@ -11,15 +11,17 @@ import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 
 /**
- * Uma instalação do Inventário. Cada reserva é de um comprador novo: o token da fila provisório do
- * Inventário é o próprio id do comprador, e a Idempotency-Key é nova a cada pedido.
+ * Uma instalação do Inventário. Cada reserva é de um comprador novo, com o token da {@link SimulatedQueue} e uma
+ * Idempotency-Key nova.
  */
 public class HttpInventory implements Inventory {
 
     private final RestClient inventory;
+    private final SimulatedQueue queue;
 
-    public HttpInventory(RestClient inventory) {
+    public HttpInventory(RestClient inventory, SimulatedQueue queue) {
         this.inventory = inventory;
+        this.queue = queue;
     }
 
     /** 201 é aceita; 409 (assentos tomados) é recusa. Rede, 5xx e os outros erros sobem como exceção. */
@@ -28,7 +30,7 @@ public class HttpInventory implements Inventory {
         UUID buyer = UUID.randomUUID();
         try {
             HoldBody hold = inventory.post().uri("/event-days/{id}/holds", eventDayId)
-                    .header("X-Admission-Token", buyer.toString())
+                    .header("X-Admission-Token", queue.admit(buyer, eventDayId))
                     .header("Idempotency-Key", UUID.randomUUID().toString())
                     .body(Map.of("section", section, "seats", seats))
                     .retrieve()

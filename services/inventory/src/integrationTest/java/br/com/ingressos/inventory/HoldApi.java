@@ -4,15 +4,21 @@ import br.com.ingressos.inventory.domain.EventDayId;
 import com.jayway.jsonpath.JsonPath;
 import java.io.UnsupportedEncodingException;
 import java.nio.charset.StandardCharsets;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
-/** Chamadas à API de reservas usadas nos testes, para cada teste dizer só o que importa. */
+/**
+ * Chamadas à API de reservas usadas nos testes, para cada teste dizer só o que importa. O comprador sempre tem o token
+ * da sessão em que reservou por último.
+ */
 final class HoldApi {
 
     private final MockMvcTester mvc;
+    private final Map<UUID, UUID> lastEventDay = new ConcurrentHashMap<>();
 
     HoldApi(MockMvcTester mvc) {
         this.mvc = mvc;
@@ -20,8 +26,9 @@ final class HoldApi {
 
     /** Reserva no setor "Cadeira". {@code seats} em JSON, por exemplo {@code ["A1", "A2"]}. */
     MvcTestResult reserve(EventDayId eventDay, UUID buyer, String idempotencyKey, String seats) {
+        lastEventDay.put(buyer, eventDay.value());
         return mvc.post().uri("/event-days/" + eventDay.value() + "/holds")
-                .header("X-Admission-Token", buyer.toString())
+                .header("X-Admission-Token", StubQueue.admit(buyer, eventDay.value()))
                 .header("Idempotency-Key", idempotencyKey)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"section\": \"Cadeira\", \"seats\": " + seats + "}")
@@ -34,8 +41,12 @@ final class HoldApi {
     }
 
     MvcTestResult release(UUID holdId, UUID buyer) {
+        return release(holdId, buyer, lastEventDay.getOrDefault(buyer, UUID.randomUUID()));
+    }
+
+    MvcTestResult release(UUID holdId, UUID buyer, UUID eventDay) {
         return mvc.delete().uri("/holds/" + holdId)
-                .header("X-Admission-Token", buyer.toString())
+                .header("X-Admission-Token", StubQueue.admit(buyer, eventDay))
                 .exchange();
     }
 

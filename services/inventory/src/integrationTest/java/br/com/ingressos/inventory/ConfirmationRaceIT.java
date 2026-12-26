@@ -2,6 +2,7 @@ package br.com.ingressos.inventory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import br.com.ingressos.inventory.application.Admission;
 import br.com.ingressos.inventory.application.HoldConfirmationService;
 import br.com.ingressos.inventory.application.HoldNotActiveException;
 import br.com.ingressos.inventory.application.IdempotencyKey;
@@ -93,8 +94,8 @@ class ConfirmationRaceIT {
         stock.register(StockFixtures.oneRow(eventDay, 4));
         UUID buyer = UUID.randomUUID();
         var request = new SeatRequest(eventDay, "Cadeira", List.of(new SeatLabel("A", 1), new SeatLabel("A", 2)));
-        HoldId hold = reservations.reserve(buyer.toString(), new IdempotencyKey(UUID.randomUUID().toString()), request)
-                .hold().id();
+        HoldId hold = reservations.reserve(new Admission(new BuyerId(buyer), eventDay),
+                new IdempotencyKey(UUID.randomUUID().toString()), request).hold().id();
         confirmations.startConfirmation(hold, new BuyerId(buyer));
         return hold;
     }

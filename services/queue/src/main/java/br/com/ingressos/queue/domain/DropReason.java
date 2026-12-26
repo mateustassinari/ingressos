@@ -5,5 +5,7 @@ public enum DropReason {
     /** A verificação humana recusou. */
     NOT_HUMAN,
     /** Não confirmou presença nas duas vezes em que foi chamada. */
-    ABSENT
+    ABSENT,
+    /** Confirmou presença, mas o tempo para reservar acabou. Também acontece com quem já comprou. */
+    TIME_OVER
 }

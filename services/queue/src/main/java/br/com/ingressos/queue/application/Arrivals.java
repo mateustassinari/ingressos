@@ -36,13 +36,14 @@ class Arrivals {
     }
 
     /**
-     * Dá um lugar a quem chega. Quem já tem um recebe o mesmo de volta; se falta a verificação dele, o token
-     * deste pedido vale como a nova tentativa.
+     * Dá um lugar a quem chega, inclusive a quem já teve a vez e deixou o tempo acabar. Quem já tem um recebe o
+     * mesmo de volta; se falta a verificação dele, o token deste pedido vale como a nova tentativa.
      *
      * @throws VerificationTokenReusedException se o token já serviu para outra entrada; nada é gravado
      */
     @Transactional
     public Arrival register(EventDayId eventDayId, AccountId accountId, String token, Instant now) {
+        positions.closeTimeOver(eventDayId, accountId, now);
         Optional<QueuePosition> created = positions.append(eventDayId, accountId, now);
         if (created.isPresent()) {
             QueuePosition position = created.get();

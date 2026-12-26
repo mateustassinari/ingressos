@@ -49,6 +49,14 @@ queue:
     second-chance-after: 1500
     # De quanto em quanto tempo a fila anda e as chamadas vencidas são tratadas.
     interval: PT1S
+  admission:
+    # Quanto tempo a pessoa tem para reservar depois de confirmar presença. É a validade do token da fila.
+    validity: PT10M
+    # Par de chaves P-256 em formato JWK, com kid, que assina o token. Sem valor padrão: sem ele, o serviço não sobe.
+    signing-key: ${QUEUE_SIGNING_KEY:}
+    # Na troca de chave: as públicas antigas, como conjunto JWK, até vencer o último token assinado com elas.
+    retired-keys: ${QUEUE_RETIRED_KEYS:}
+    generate-key: false
   human-verification:
     # Quem diz se é gente ou robô (ADR 7). Sem valor padrão: sem fornecedor, o serviço não sobe, para a sala
     # nunca abrir sem verificação. O perfil dev usa o falso.

@@ -129,13 +129,14 @@ class JdbcCallingLine implements CallingLine {
     }
 
     @Override
-    public boolean admit(PositionId id, Instant now) {
+    public boolean admit(PositionId id, Instant now, Instant until) {
         return jdbc.sql("""
-                UPDATE queue_position SET status = 'ADMITTED', confirm_by = NULL
+                UPDATE queue_position SET status = 'ADMITTED', confirm_by = NULL, admitted_until = :until
                 WHERE id = :id AND status = 'CALLED' AND confirm_by >= :now
                 """)
                 .param("id", id.value())
                 .param("now", Timestamp.from(now))
+                .param("until", Timestamp.from(until))
                 .update() == 1;
     }
 }

@@ -1,10 +1,13 @@
-# Prazos curtos para a página de demonstração (services/demo): a reserva vence em 8 s, e o assento
-# volta ao estoque em até 1 s depois disso. Junta-se aos outros perfis:
+# Para a página de demonstração (services/demo). A reserva vence em 8 s, e o assento volta ao estoque em até
+# 1 s depois disso. Os compradores são simulados e não passam pela Fila: quem assina os tokens deles é a página.
+# Neste perfil, os tokens da Fila não valem. Junta-se aos outros perfis:
 #
 #   java -jar services/inventory/build/libs/inventory.jar --spring.profiles.active=demo
 #   java -jar services/inventory/build/libs/inventory.jar --spring.profiles.active=naive,demo
 
 inventory:
+  queue:
+    keys-url: ${DEMO_KEYS_URL:http://localhost:8084/.well-known/queue-keys.json}
   hold:
     duration: PT8S
     expiration:

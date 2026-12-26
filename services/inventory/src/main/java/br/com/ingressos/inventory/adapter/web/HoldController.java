@@ -1,5 +1,7 @@
 package br.com.ingressos.inventory.adapter.web;
 
+import br.com.ingressos.inventory.application.Admission;
+import br.com.ingressos.inventory.application.AdmissionTokenVerifier;
 import br.com.ingressos.inventory.application.IdempotencyKey;
 import br.com.ingressos.inventory.application.ReservationService;
 import br.com.ingressos.inventory.domain.EventDayId;
@@ -23,7 +25,10 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Reserva de assentos. O comprador vem do token da fila (cabeçalho), nunca do corpo. */
+/**
+ * Reserva de assentos. O comprador vem do token da fila (cabeçalho), nunca do corpo. O token é conferido aqui, antes da
+ * transação: um token inventado não chega a ocupar uma conexão do banco.
+ */
 @RestController
 class HoldController {
 
@@ -32,9 +37,11 @@ class HoldController {
     /** Presente na resposta quando ela veio de uma repetição com a mesma Idempotency-Key. */
     static final String REPLAYED_HEADER = "Idempotent-Replayed";
 
+    private final AdmissionTokenVerifier tokens;
     private final ReservationService reservations;
 
-    HoldController(ReservationService reservations) {
+    HoldController(AdmissionTokenVerifier tokens, ReservationService reservations) {
+        this.tokens = tokens;
         this.reservations = reservations;
     }
 
@@ -47,10 +54,10 @@ class HoldController {
             @RequestHeader(name = TOKEN_HEADER, required = false) @Nullable String token,
             @RequestHeader(name = IDEMPOTENCY_HEADER) String idempotencyKey,
             @Valid @RequestBody HoldRequest body) {
+        Admission admission = tokens.verify(token == null ? "" : token);
         var request = new SeatRequest(new EventDayId(eventDayId), body.section(),
                 body.seats().stream().map(SeatLabel::parse).toList());
-        var reservation = reservations.reserve(token == null ? "" : token, new IdempotencyKey(idempotencyKey),
-                request);
+        var reservation = reservations.reserve(admission, new IdempotencyKey(idempotencyKey), request);
         Hold hold = reservation.hold();
         var response = ResponseEntity.created(URI.create("/holds/" + hold.id().value()));
         if (reservation.replayed()) {
@@ -63,7 +70,7 @@ class HoldController {
     @DeleteMapping("/holds/{holdId}")
     ResponseEntity<Void> release(@PathVariable UUID holdId,
             @RequestHeader(name = TOKEN_HEADER, required = false) @Nullable String token) {
-        reservations.release(token == null ? "" : token, new HoldId(holdId));
+        reservations.release(tokens.verify(token == null ? "" : token), new HoldId(holdId));
         return ResponseEntity.noContent().build();
     }
 

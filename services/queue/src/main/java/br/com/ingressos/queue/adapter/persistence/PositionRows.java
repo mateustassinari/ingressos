@@ -17,7 +17,7 @@ import org.jspecify.annotations.Nullable;
 final class PositionRows {
 
     static final String COLUMNS = "id, event_day_id, account_id, number, moved_to, status, verifying_since, "
-            + "arrived_at, last_chance, confirm_by, drop_reason";
+            + "arrived_at, last_chance, confirm_by, admitted_until, drop_reason";
 
     private PositionRows() {
     }
@@ -30,6 +30,7 @@ final class PositionRows {
                 row.getObject("moved_to", Long.class), PositionStatus.valueOf(row.getString("status")),
                 instant(row.getTimestamp("verifying_since")), row.getTimestamp("arrived_at").toInstant(),
                 row.getBoolean("last_chance"), instant(row.getTimestamp("confirm_by")),
+                instant(row.getTimestamp("admitted_until")),
                 dropReason == null ? null : DropReason.valueOf(dropReason));
     }
 

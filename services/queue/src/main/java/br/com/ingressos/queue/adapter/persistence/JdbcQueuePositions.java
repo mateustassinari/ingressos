@@ -39,6 +39,20 @@ class JdbcQueuePositions implements QueuePositions {
     }
 
     @Override
+    public void closeTimeOver(EventDayId eventDayId, AccountId accountId, Instant now) {
+        jdbc.sql("""
+                UPDATE queue_position SET status = 'DROPPED', drop_reason = :reason
+                WHERE event_day_id = :eventDay AND account_id = :account
+                  AND status = 'ADMITTED' AND admitted_until <= :now
+                """)
+                .param("eventDay", eventDayId.value())
+                .param("account", accountId.value())
+                .param("reason", DropReason.TIME_OVER.name())
+                .param("now", Timestamp.from(now))
+                .update();
+    }
+
+    @Override
     public Optional<QueuePosition> findLatest(EventDayId eventDayId, AccountId accountId) {
         return jdbc.sql("SELECT " + PositionRows.COLUMNS + """
                  FROM queue_position
