@@ -11,6 +11,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,12 +22,14 @@ public class CallingService {
     private static final int EXPIRED_BATCH = 200;
 
     private final CallingLine line;
+    private final CallingPause pause;
     private final QueueEventPublisher events;
     private final CallingSettings settings;
     private final Clock clock;
 
-    CallingService(CallingLine line, QueueEventPublisher events, CallingSettings settings, Clock clock) {
+    CallingService(CallingLine line, CallingPause pause, QueueEventPublisher events, CallingSettings settings, Clock clock) {
         this.line = line;
+        this.pause = pause;
         this.events = events;
         this.settings = settings;
         this.clock = clock;
@@ -34,23 +37,28 @@ public class CallingService {
 
     @Transactional(readOnly = true)
     public List<EventDayId> roomsToCall() {
-        return line.withPeopleToCall(now());
+        return pause.current().paused() ? List.of() : line.withPeopleToCall(now());
     }
 
     /**
      * Chama as próximas pessoas de uma sala. Com mais de uma instância da Fila no ar, só uma chama por vez: o
-     * ritmo é da sala, e não de cada instância.
+     * ritmo é da sala, e não de cada instância. Com o PSP fora do ar, ninguém é chamado.
      *
      * @return quantas foram chamadas
      */
     @Transactional
     public int callNext(EventDayId eventDayId) {
         Instant now = now();
+        CallingPause.State state = pause.hold();
+        if (state.paused()) {
+            return 0;
+        }
         Optional<CallingLine.Spent> spent = line.lock(eventDayId);
         if (spent.isEmpty()) {
             return 0;
         }
-        CallingPace.Turn turn = settings.pace().next(spent.get().until(), now);
+        CallingPace.Turn turn = settings.ramp().paceAt(settings.pace(), state.resumedAt(), now)
+                .next(afterPause(spent.get().until(), state.resumedAt()), now);
         if (turn.people() == 0) {
             return 0;
         }
@@ -65,12 +73,16 @@ public class CallingService {
     }
 
     /**
-     * Quem não confirmou a tempo: na primeira vez, vai para trás; na segunda, perde o lugar.
+     * Quem não confirmou a tempo: na primeira vez, vai para trás; na segunda, perde o lugar. Durante a pausa, o
+     * relógio de todos está parado.
      *
      * @return quantas chamadas vencidas foram tratadas
      */
     @Transactional
     public int expireCalls() {
+        if (pause.hold().paused()) {
+            return 0;
+        }
         List<QueuePosition> expired = line.lockExpiredCalls(now(), EXPIRED_BATCH);
         for (QueuePosition position : expired) {
             if (position.lastChance()) {
@@ -82,6 +94,11 @@ public class CallingService {
             }
         }
         return expired.size();
+    }
+
+    /** O tempo parado não conta como ritmo a gastar. */
+    private static @Nullable Instant afterPause(@Nullable Instant spentUntil, @Nullable Instant resumedAt) {
+        return spentUntil != null && resumedAt != null && spentUntil.isBefore(resumedAt) ? resumedAt : spentUntil;
     }
 
     private Instant now() {

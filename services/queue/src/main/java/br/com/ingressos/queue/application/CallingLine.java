@@ -33,6 +33,13 @@ public interface CallingLine {
     /** Chamadas com o prazo vencido, travadas até o fim da transação. */
     List<QueuePosition> lockExpiredCalls(Instant now, int limit);
 
+    /**
+     * Dá um prazo novo a todos os que foram chamados e ainda não confirmaram.
+     *
+     * @return quantas pessoas ganharam prazo
+     */
+    int renewCalls(Instant confirmBy);
+
     /** O lugar logo depois da pessoa {@code people} da fila, ou depois da última, se houver menos gente. */
     long placeAfter(EventDayId eventDayId, int people);
 

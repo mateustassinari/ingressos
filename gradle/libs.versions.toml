@@ -10,6 +10,7 @@ springdoc = "3.2.1"
 # Mesma versão que o BOM do Spring Boot fixa para a biblioteca do Kotlin.
 kotlin = "2.4.21"
 aws-sdk = "2.60.4"
+resilience4j = "2.4.0"
 # Correções de segurança de dependências do cliente Kafka; saem daqui quando o BOM do Spring Boot trouxer
 # versões iguais ou mais novas.
 lz4-java = "1.11.4"
@@ -58,4 +59,5 @@ lz4-java = { module = "at.yawk.lz4:lz4-java", version.ref = "lz4-java" }
 snappy-java = { module = "org.xerial.snappy:snappy-java", version.ref = "snappy-java" }
 aws-sdk-bom = { module = "software.amazon.awssdk:bom", version.ref = "aws-sdk" }
 aws-sdk-sqs = { module = "software.amazon.awssdk:sqs" }
+resilience4j-circuitbreaker = { module = "io.github.resilience4j:resilience4j-circuitbreaker", version.ref = "resilience4j" }
 springdoc-openapi-webmvc-ui = { module = "org.springdoc:springdoc-openapi-starter-webmvc-ui", version.ref = "springdoc" }

@@ -93,6 +93,13 @@ class JdbcCallingLine implements CallingLine {
     }
 
     @Override
+    public int renewCalls(Instant confirmBy) {
+        return jdbc.sql("UPDATE queue_position SET confirm_by = :confirmBy WHERE status = 'CALLED'")
+                .param("confirmBy", Timestamp.from(confirmBy))
+                .update();
+    }
+
+    @Override
     public long placeAfter(EventDayId eventDayId, int people) {
         return jdbc.sql("""
                 SELECT coalesce(max(place), 0) + 1 FROM (

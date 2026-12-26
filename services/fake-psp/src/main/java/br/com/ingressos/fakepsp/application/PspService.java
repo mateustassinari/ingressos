@@ -25,6 +25,7 @@ public class PspService {
     private final ScheduledExecutorService scheduler;
     private final Clock clock;
     private volatile Behavior behavior = Behavior.realistic();
+    private volatile boolean down;
 
     public PspService(WebhookNotifier webhooks, ScheduledExecutorService scheduler, Clock clock) {
         this.webhooks = webhooks;
@@ -40,12 +41,29 @@ public class PspService {
         return behavior;
     }
 
+    /** Simula a queda do PSP inteiro, até ser desligada. */
+    public void setDown(boolean value) {
+        this.down = value;
+    }
+
+    public void requireUp() {
+        if (down) {
+            throw new PspDownException();
+        }
+    }
+
     public Charge charge(String idempotencyKey, String reference, long amountCents) {
+        requireUp();
         String id = chargeByKey.computeIfAbsent(idempotencyKey, key -> create(reference, amountCents).id());
-        return find(id);
+        return existing(id);
     }
 
     public Charge find(String id) {
+        requireUp();
+        return existing(id);
+    }
+
+    private Charge existing(String id) {
         Charge charge = charges.get(id);
         if (charge == null) {
             throw new ChargeNotFoundException("Cobrança não encontrada: " + id);
@@ -73,7 +91,10 @@ public class PspService {
         if (now.sendWebhook()) {
             var _ = scheduler.schedule(() -> {
                 charges.put(decided.id(), decided);
-                webhooks.send(decided);
+                // Fora do ar, o aviso se perde, e só a consulta descobre a decisão.
+                if (!down) {
+                    webhooks.send(decided);
+                }
             }, now.webhookDelay().toMillis(), TimeUnit.MILLISECONDS);
         } else {
             // Webhook perdido: a decisão vale na consulta, mas o aviso nunca sai.

@@ -26,6 +26,7 @@ public class WaitingRoomService {
     private final Arrivals arrivals;
     private final HumanVerifier verifier;
     private final CallingLine line;
+    private final CallingPause pause;
     private final QueueEventPublisher events;
     private final AdmissionTokens tokens;
     private final VerificationSettings settings;
@@ -33,13 +34,14 @@ public class WaitingRoomService {
     private final Clock clock;
 
     WaitingRoomService(WaitingRooms rooms, QueuePositions positions, Arrivals arrivals, HumanVerifier verifier,
-            CallingLine line, QueueEventPublisher events, AdmissionTokens tokens, VerificationSettings settings,
-            CallingSettings calling, Clock clock) {
+            CallingLine line, CallingPause pause, QueueEventPublisher events, AdmissionTokens tokens,
+            VerificationSettings settings, CallingSettings calling, Clock clock) {
         this.rooms = rooms;
         this.positions = positions;
         this.arrivals = arrivals;
         this.verifier = verifier;
         this.line = line;
+        this.pause = pause;
         this.events = events;
         this.tokens = tokens;
         this.settings = settings;
@@ -51,15 +53,17 @@ public class WaitingRoomService {
      * O que a pessoa vê do próprio lugar.
      *
      * @param peopleAhead quantas pessoas ainda não chamadas estão na frente
+     * @param paused se a fila está parada porque o pagamento está fora do ar; o lugar continua guardado
      * @param needsVerification se a página precisa pedir a verificação humana de novo
-     * @param timeToConfirm quanto falta para confirmar presença; zero para quem não está sendo chamado
+     * @param timeToConfirm quanto falta para confirmar presença; zero para quem não está sendo chamado. Na pausa,
+     *         o relógio para, e a pessoa tem o prazo inteiro quando a fila voltar
      * @param lastChance se a pessoa já faltou a uma chamada
      * @param dropReason por que perdeu o lugar
      * @param admission com o que reservar; nulo para quem não está na vez
      * @param askAgainIn quando a página deve perguntar outra vez
      */
-    public record Place(PositionStatus status, long peopleAhead, boolean needsVerification, Duration timeToConfirm,
-            boolean lastChance, @Nullable DropReason dropReason, @Nullable Admission admission,
+    public record Place(PositionStatus status, long peopleAhead, boolean paused, boolean needsVerification,
+            Duration timeToConfirm, boolean lastChance, @Nullable DropReason dropReason, @Nullable Admission admission,
             Duration askAgainIn) {
     }
 
@@ -115,12 +119,18 @@ public class WaitingRoomService {
     /**
      * O "estou aqui" de quem foi chamado. Repetir não muda nada.
      *
+     * @throws QueuePausedException se a fila está parada: o token gastaria o prazo sem a pessoa poder pagar
      * @throws NotYourTurnException se a pessoa não foi chamada ou o prazo passou
      */
     @Transactional
     public Place confirmPresence(EventDayId eventDayId, AccountId accountId) {
+        // Antes de ler a posição: se a pausa acaba neste instante, o prazo lido já é o novo.
+        boolean paused = pause.hold().paused();
         Instant now = now();
         QueuePosition position = latest(eventDayId, accountId).asOf(now);
+        if (paused && position.status() == PositionStatus.CALLED) {
+            throw new QueuePausedException();
+        }
         // Em segundos inteiros, a precisão do token: o prazo do banco e o assinado são o mesmo.
         Instant until = now.plus(calling.admissionValidity()).truncatedTo(ChronoUnit.SECONDS);
         // Quem decide é a atualização: ela não vale se o prazo venceu ou a chamada já foi tratada.
@@ -149,12 +159,21 @@ public class WaitingRoomService {
     private Place place(QueuePosition stored, Instant now) {
         QueuePosition position = stored.asOf(now);
         long ahead = position.isInLine() ? positions.countAhead(position) : 0;
-        Instant confirmBy = position.confirmBy();
-        Duration timeToConfirm = confirmBy == null || confirmBy.isBefore(now) ? Duration.ZERO
-                : Duration.between(now, confirmBy);
-        return new Place(position.status(), ahead, position.needsVerification(now, settings.abandonedAfter()),
-                timeToConfirm, position.lastChance(), position.dropReason(), admission(position, now),
+        boolean paused = pause.current().paused();
+        return new Place(position.status(), ahead, paused, position.needsVerification(now, settings.abandonedAfter()),
+                timeToConfirm(position, paused, now), position.lastChance(), position.dropReason(), admission(position, now),
                 PollingInterval.forPeopleAhead(ahead));
+    }
+
+    private Duration timeToConfirm(QueuePosition position, boolean paused, Instant now) {
+        Instant confirmBy = position.confirmBy();
+        if (confirmBy == null) {
+            return Duration.ZERO;
+        }
+        if (paused) {
+            return calling.presenceWindow();
+        }
+        return confirmBy.isBefore(now) ? Duration.ZERO : Duration.between(now, confirmBy);
     }
 
     private @Nullable Admission admission(QueuePosition position, Instant now) {

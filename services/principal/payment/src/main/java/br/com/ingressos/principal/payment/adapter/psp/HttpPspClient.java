@@ -45,6 +45,16 @@ public class HttpPspClient implements PspClient {
                 .toBodilessEntity());
     }
 
+    /** Se o PSP está no ar. Não cobra ninguém: é o teste feito enquanto o circuito está aberto. */
+    public boolean ping() {
+        try {
+            psp.get().uri("/health").retrieve().toBodilessEntity();
+            return true;
+        } catch (RestClientException e) {
+            return false;
+        }
+    }
+
     /** Tradução do status do PSP; o webhook usa a mesma, para os dois caminhos decidirem igual. */
     public static PspPaymentStatus status(String pspStatus) {
         return switch (pspStatus) {

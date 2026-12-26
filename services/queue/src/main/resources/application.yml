@@ -43,6 +43,12 @@ queue:
     # Valores de partida: serão revistos com o teste de carga.
     # Pessoas chamadas por segundo em cada sala. É o que protege o Inventário do pico.
     people-per-second: 5
+    # Com o PSP fora do ar, ninguém é chamado. Na volta, o ritmo de cada sala começa aqui e sobe um degrau por vez,
+    # até o normal: com estes valores, em 40 segundos.
+    ramp:
+      start-people-per-second: 1
+      increase: 1
+      step: PT10S
     # Quanto tempo a pessoa tem para confirmar que está ali.
     presence-window: PT2M
     # Quem falta à primeira chamada volta a ser chamado depois desta quantidade de pessoas.

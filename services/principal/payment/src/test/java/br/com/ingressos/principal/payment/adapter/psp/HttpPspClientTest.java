@@ -54,6 +54,15 @@ class HttpPspClientTest {
     }
 
     @Test
+    void pingSaysWhetherThePspIsUp() {
+        server.expect(requestTo("http://psp/health")).andRespond(withSuccess());
+        server.expect(requestTo("http://psp/health")).andRespond(withServerError());
+
+        assertThat(client.ping()).isTrue();
+        assertThat(client.ping()).isFalse();
+    }
+
+    @Test
     void serverErrorIsTemporary() {
         server.expect(requestTo("http://psp/refunds")).andRespond(withServerError());
 
