@@ -18,6 +18,8 @@ dependencies {
     // Quantas vezes por minuto cada conta pode perguntar.
     implementation(project(":libs:rate-limit"))
     implementation(libs.spring.boot.starter.kafka)
+    // Para de perguntar ao fornecedor da verificação humana quando ele cai (ADR 7).
+    implementation(libs.resilience4j.circuitbreaker)
     runtimeOnly(libs.postgresql)
 
     integrationTestImplementation(project(":libs:testing"))

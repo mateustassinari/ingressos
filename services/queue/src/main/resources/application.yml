@@ -81,12 +81,27 @@ queue:
     # Quem diz se é gente ou robô (ADR 7). Sem valor padrão: sem fornecedor, o serviço não sobe, para a sala
     # nunca abrir sem verificação. O perfil dev usa o falso.
     provider: ${HUMAN_VERIFICATION_PROVIDER:}
+    turnstile:
+      url: https://challenges.cloudflare.com/turnstile/v0/siteverify
+      # Sem valores padrão: com o provider turnstile, o serviço não sobe sem os dois.
+      secret-key: ${TURNSTILE_SECRET_KEY:}
+      # Os endereços do nosso site, separados por vírgula. Um token gerado em outro não vale.
+      hostnames: ${TURNSTILE_HOSTNAMES:}
+      # Por tentativa; são duas.
+      timeout: PT2S
+      # Com metade de falhas na janela, a Fila para de perguntar por um tempo, e as posições ficam pendentes.
+      circuit-breaker:
+        window: PT10S
+        minimum-calls: 5
+        failure-percentage: 50
+        open-for: PT10S
     # Quantas verificações rodam ao mesmo tempo. As outras esperam a vez, sem segurar a resposta da entrada.
-    max-concurrent: 50
+    max-concurrent: 200
     # Quanto o fornecedor aceita um token; depois disso, a Fila pode esquecer que ele já foi usado.
     token-validity: PT5M
-    # Uma verificação sem resposta por mais que isso foi perdida (o serviço caiu no meio): a página manda outra.
-    abandoned-after: PT15S
+    # Uma verificação sem resposta por mais que isso foi perdida (o serviço caiu no meio): a página manda outra. Conta
+    # também a espera pela vez: curto demais, uma abertura grande refaria verificações que ainda iam ser feitas.
+    abandoned-after: PT1M
 
 messaging:
   outbox:

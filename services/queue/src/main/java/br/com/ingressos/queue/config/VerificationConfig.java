@@ -1,20 +1,31 @@
 package br.com.ingressos.queue.config;
 
 import br.com.ingressos.queue.adapter.verification.FakeHumanVerification;
+import br.com.ingressos.queue.adapter.verification.TurnstileHumanVerification;
 import br.com.ingressos.queue.application.HumanVerification;
+import br.com.ingressos.queue.application.HumanVerificationUnavailableException;
 import br.com.ingressos.queue.application.HumanVerifier;
 import br.com.ingressos.queue.application.QueuePositions;
 import br.com.ingressos.queue.application.VerificationSettings;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig.SlidingWindowType;
+import java.net.http.HttpClient;
+import java.time.Clock;
 import java.time.Duration;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
 import org.springframework.core.task.SimpleAsyncTaskExecutor;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.web.client.RestClient;
 
 /** Quem faz a verificação humana e com que prazos (ADR 7). */
 @Configuration(proxyBeanMethods = false)
+@EnableConfigurationProperties(TurnstileProperties.class)
 class VerificationConfig {
 
     @Bean
@@ -26,12 +37,37 @@ class VerificationConfig {
     /** Sem fornecedor, ou com o falso fora do perfil dev, o serviço não sobe: a sala ficaria aberta a robôs. */
     @Bean
     HumanVerification humanVerification(@Value("${queue.human-verification.provider}") String provider,
-            Environment environment) {
-        if (provider.equals("fake") && environment.acceptsProfiles(Profiles.of("dev"))) {
+            TurnstileProperties turnstile, Clock clock, Environment environment) {
+        boolean local = environment.acceptsProfiles(Profiles.of("dev"));
+        if (provider.equals("fake") && local) {
             return new FakeHumanVerification();
+        }
+        if (provider.equals("turnstile")) {
+            turnstile.validate(local);
+            return turnstile(turnstile, clock);
         }
         throw new IllegalArgumentException("Fornecedor da verificação humana inválido: '" + provider
                 + "'. Defina HUMAN_VERIFICATION_PROVIDER (na máquina local, use o perfil dev)");
+    }
+
+    static TurnstileHumanVerification turnstile(TurnstileProperties properties, Clock clock) {
+        // HTTP/1.1: no HTTP/2, todas dividiriam uma conexão, que tem teto de pedidos simultâneos.
+        var requests = new JdkClientHttpRequestFactory(HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1)
+                .connectTimeout(properties.timeout()).build());
+        requests.setReadTimeout(properties.timeout());
+        TurnstileProperties.Breaker opening = properties.circuitBreaker();
+        // Diferente do circuito do PSP, este se fecha sozinho: um teste aqui não cobra ninguém.
+        var breaker = CircuitBreaker.of("turnstile", CircuitBreakerConfig.custom()
+                .slidingWindow((int) opening.window().toSeconds(), opening.minimumCalls(), SlidingWindowType.TIME_BASED)
+                .failureRateThreshold(opening.failurePercentage())
+                .recordExceptions(HumanVerificationUnavailableException.class)
+                .waitDurationInOpenState(opening.openFor())
+                .permittedNumberOfCallsInHalfOpenState(opening.minimumCalls())
+                .clock(clock)
+                .build());
+        return new TurnstileHumanVerification(
+                RestClient.builder().baseUrl(properties.url().toString()).requestFactory(requests).build(),
+                properties.secretKey(), properties.hostnames(), breaker);
     }
 
     /** Uma virtual thread por verificação. Ao desligar, espera as que estão no meio. */

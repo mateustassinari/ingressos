@@ -7,7 +7,9 @@ public interface HumanVerification {
      * Confere o token que a página recebeu do fornecedor.
      *
      * @return false se ele recusou
-     * @throws HumanVerificationUnavailableException se o fornecedor não respondeu
+     * @throws VerificationTokenExpiredException se o token já tinha vencido
+     * @throws HumanVerificationUnavailableException se não deu para saber: o fornecedor não respondeu, ou o
+     *         erro é nosso
      */
     boolean isHuman(String token);
 }

@@ -159,6 +159,20 @@ class WaitingRoomIT {
         assertThat(this.<Integer>read(place(ana), "$.peopleAhead")).isZero();
     }
 
+    /** Vencer não prova que é robô: a Ana continua na frente do Davi e manda outro token. */
+    @Test
+    void placeIsKeptWhenTheTokenExpires() {
+        enter(ana, "expired-" + UUID.randomUUID());
+        enter(davi, human());
+        await().atMost(Duration.ofSeconds(5)).until(() -> this.<Boolean>read(place(ana), "$.needsVerification"));
+        assertThat(this.<String>read(place(ana), "$.status")).isEqualTo("PENDING");
+
+        assertThat(enter(ana, human())).hasStatus(HttpStatus.OK);
+
+        awaitStatus(ana, "WAITING");
+        assertThat(this.<Integer>read(place(ana), "$.peopleAhead")).isZero();
+    }
+
     /** O serviço caiu no meio, ou o fornecedor sumiu: outra verificação assume, e a antiga não vale mais. */
     @Test
     void abandonedVerificationIsReplacedAndItsLateAnswerIsIgnored() {
@@ -166,7 +180,7 @@ class WaitingRoomIT {
         enter(ana, lost);
         assertThat(this.<Boolean>read(place(ana), "$.needsVerification")).isFalse();
 
-        clock.advance(Duration.ofSeconds(16));
+        clock.advance(Duration.ofSeconds(61));
         assertThat(this.<Boolean>read(place(ana), "$.needsVerification")).isTrue();
         String current = "slow-" + UUID.randomUUID();
         enter(ana, current);

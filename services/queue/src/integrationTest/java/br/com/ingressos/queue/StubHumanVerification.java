@@ -2,12 +2,13 @@ package br.com.ingressos.queue;
 
 import br.com.ingressos.queue.application.HumanVerification;
 import br.com.ingressos.queue.application.HumanVerificationUnavailableException;
+import br.com.ingressos.queue.application.VerificationTokenExpiredException;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
-/** Fornecedor da verificação para os testes. O começo do token diz a resposta: robot, down ou slow. */
+/** Fornecedor da verificação para os testes. O começo do token diz a resposta: robot, down, expired ou slow. */
 public final class StubHumanVerification implements HumanVerification {
 
     private final Map<String, CountDownLatch> slow = new ConcurrentHashMap<>();
@@ -16,6 +17,9 @@ public final class StubHumanVerification implements HumanVerification {
     public boolean isHuman(String token) {
         if (token.startsWith("down")) {
             throw new HumanVerificationUnavailableException("fora do ar", null);
+        }
+        if (token.startsWith("expired")) {
+            throw new VerificationTokenExpiredException();
         }
         if (token.startsWith("slow")) {
             try {

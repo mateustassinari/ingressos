@@ -37,6 +37,8 @@ public class HumanVerifier {
         turns.acquireUninterruptibly();
         try {
             positions.finishVerification(position, startedAt, verification.isHuman(token));
+        } catch (VerificationTokenExpiredException e) {
+            positions.cancelVerification(position, startedAt);
         } catch (HumanVerificationUnavailableException e) {
             LOG.warn("Verificação humana indisponível; a posição {} continua pendente: {}", position.value(),
                     e.getMessage());
