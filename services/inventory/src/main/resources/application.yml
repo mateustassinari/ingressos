@@ -44,6 +44,8 @@ spring:
       enabled: true
 
 inventory:
+  # Ingressos por conta em cada sessão, somando reservados e comprados.
+  purchase-limit: 6
   limits:
     # Por conta: reservar e desistir.
     holds:

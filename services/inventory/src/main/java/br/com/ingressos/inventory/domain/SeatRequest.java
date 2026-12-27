@@ -10,7 +10,7 @@ import java.util.List;
  */
 public record SeatRequest(EventDayId eventDayId, String section, List<SeatLabel> seats) {
 
-    /** Teto de assentos num único pedido (o limite por comprador na sessão é outra regra). */
+    /** Teto de assentos num único pedido (quantos uma conta pode ter na sessão é o {@link PurchaseLimit}). */
     public static final int MAX_SEATS_PER_REQUEST = 6;
 
     public SeatRequest {
