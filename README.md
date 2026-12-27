@@ -105,7 +105,22 @@ curl -X POST localhost:8081/event-days/{id}/holds -H 'X-Admission-Token: {admiss
 
 O Inventário confere o token com a chave pública da Fila, que ele guarda em memória. Recarregar a página devolve o token com o mesmo prazo. Quem deixa o prazo passar pode entrar de novo, no fim da fila.
 
-No perfil `dev`, a verificação humana é falsa: recusa os tokens que começam com `robot` e aprova os outros. Fora dele, a Fila não sobe sem um fornecedor de verdade ([ADR 7](docs/adr/0007-verificacao-humana-comprada.md)).
+No perfil `dev`, a verificação humana é falsa: recusa os tokens que começam com `robot` e aprova os outros. Fora dele, quem confere é o Cloudflare Turnstile ([ADR 7](docs/adr/0007-verificacao-humana-comprada.md)), e a Fila não sobe sem estas variáveis:
+
+| Variável | Valor |
+| --- | --- |
+| `HUMAN_VERIFICATION_PROVIDER` | `turnstile` |
+| `TURNSTILE_SECRET_KEY` | A chave secreta do widget |
+| `TURNSTILE_HOSTNAMES` | Os endereços do site, separados por vírgula |
+
+Só um token recusado faz a pessoa perder o lugar. Se ele venceu, se a Cloudflare caiu ou se a chave está errada, a posição fica pendente, e `needsVerification` pede outro token.
+
+Para testar com a Cloudflare sem criar conta, use as [chaves públicas de teste](https://developers.cloudflare.com/turnstile/troubleshooting/testing/), que só valem no perfil `dev`. Esta aprova qualquer token:
+
+```bash
+HUMAN_VERIFICATION_PROVIDER=turnstile TURNSTILE_HOSTNAMES=example.com TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA \
+  java -jar services/queue/build/libs/queue.jar --spring.profiles.active=dev
+```
 
 ### Página de demonstração
 

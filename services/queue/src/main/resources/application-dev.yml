@@ -5,4 +5,4 @@ queue:
     generate-key: true
   human-verification:
     # Aprova todo mundo, menos os tokens que começam com "robot". Só este perfil aceita o falso.
-    provider: fake
+    provider: ${HUMAN_VERIFICATION_PROVIDER:fake}
