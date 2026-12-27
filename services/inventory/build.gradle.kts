@@ -14,6 +14,8 @@ dependencies {
     implementation(libs.spring.boot.starter.flyway)
     // Consome os eventos do catálogo e guarda os já processados (ADR 12).
     implementation(project(":libs:outbox"))
+    // Quantas reservas e desistências cada conta pode fazer.
+    implementation(project(":libs:rate-limit"))
     implementation(libs.spring.boot.starter.kafka)
     implementation(libs.flyway.database.postgresql)
     runtimeOnly(libs.postgresql)

@@ -15,6 +15,8 @@ dependencies {
     implementation(libs.flyway.database.postgresql)
     // Consome os eventos do catálogo e publica os da fila (ADR 12).
     implementation(project(":libs:outbox"))
+    // Quantas vezes por minuto cada conta pode perguntar.
+    implementation(project(":libs:rate-limit"))
     implementation(libs.spring.boot.starter.kafka)
     runtimeOnly(libs.postgresql)
 

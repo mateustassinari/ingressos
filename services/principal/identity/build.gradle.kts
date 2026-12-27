@@ -7,6 +7,8 @@ plugins {
 
 dependencies {
     api(project(":libs:shared"))
+    // Quantas contas criar e quantas senhas errar.
+    implementation(project(":libs:rate-limit"))
 
     // Assinatura e conferência do token (JWT), com a biblioteca Nimbus que ele traz, e o bcrypt das senhas.
     implementation(libs.spring.security.oauth2.jose)

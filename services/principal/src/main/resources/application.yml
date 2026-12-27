@@ -2,6 +2,9 @@ server:
   # Só a própria máquina alcança o serviço. Num container ou na nuvem, SERVER_ADDRESS=0.0.0.0, com a rede
   # dizendo quem chega a ele.
   address: ${SERVER_ADDRESS:127.0.0.1}
+  # O limite de logins conta pelo endereço de quem conecta. Atrás de um proxy, ele vem no X-Forwarded-For: só ligue
+  # (native) se todo pedido passa pelo proxy, porque o cliente pode escrever qualquer coisa nesse cabeçalho.
+  forward-headers-strategy: ${FORWARD_HEADERS_STRATEGY:none}
 
 spring:
   application:
@@ -10,6 +13,15 @@ spring:
     virtual:
       # Cada requisição numa virtual thread: espera de I/O (banco, PSP) não prende thread do sistema.
       enabled: true
+  data:
+    redis:
+      # Contagem dos limites de pedidos. Local (infra/compose.yaml); em outro ambiente, vem da variável, com a senha.
+      url: ${REDIS_URL:redis://localhost:6379}
+      # Curtos: com o Redis fora do ar, os pedidos passam sem limite, e nenhum deve esperar muito por isso.
+      connect-timeout: PT0.5S
+      timeout: PT0.5S
+      repositories:
+        enabled: false
   datasource:
     # Valores para a máquina local (infra/compose.yaml); em outro ambiente, vêm das variáveis.
     url: ${PRINCIPAL_DB_URL:jdbc:postgresql://localhost:5433/principal}
@@ -47,6 +59,16 @@ messaging:
       interval: PT0.5S
 
 identity:
+  limits:
+    # Valores de partida, a rever com o teste com robôs. Uma rede é um endereço IPv4 ou uma faixa /64 de IPv6.
+    registrations:
+      limit: 20
+      window: PT10M
+    wrong-passwords:
+      # Na mesma conta, a partir da mesma rede: outra pessoa não consegue travar o login de ninguém.
+      per-account: 5
+      per-network: 100
+      window: PT15M
   cpf:
     # Chaves do CPF, em Base64, com 32 bytes cada (ADR 8). Sem valor padrão: sem elas, o principal não sobe.
     # Na máquina local, o perfil dev (application-dev.yml) define as dele.

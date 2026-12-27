@@ -7,6 +7,8 @@ import br.com.ingressos.queue.application.WaitingRoomService.Place;
 import br.com.ingressos.queue.application.WaitingRoomService.Room;
 import br.com.ingressos.queue.domain.AccountId;
 import br.com.ingressos.queue.domain.EventDayId;
+import br.com.ingressos.ratelimit.RateLimit;
+import br.com.ingressos.ratelimit.RateLimiter;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -27,9 +29,13 @@ import org.springframework.web.bind.annotation.RestController;
 class WaitingRoomController {
 
     private final WaitingRoomService waitingRooms;
+    private final RateLimiter limiter;
+    private final RateLimit accountLimit;
 
-    WaitingRoomController(WaitingRoomService waitingRooms) {
+    WaitingRoomController(WaitingRoomService waitingRooms, RateLimiter limiter, RateLimit accountLimit) {
         this.waitingRooms = waitingRooms;
+        this.limiter = limiter;
+        this.accountLimit = accountLimit;
     }
 
     /** Aberta a todos: a página mostra a contagem regressiva antes do login. */
@@ -61,7 +67,9 @@ class WaitingRoomController {
         return PlaceResponse.from(waitingRooms.confirmPresence(new EventDayId(id), account(login)));
     }
 
-    private static AccountId account(Principal login) {
+    /** A conta logada, com o pedido já contado no limite dela. Por conta, e não por endereço: uma faculdade é um só. */
+    private AccountId account(Principal login) {
+        limiter.count(accountLimit, login.getName());
         return new AccountId(UUID.fromString(login.getName()));
     }
 

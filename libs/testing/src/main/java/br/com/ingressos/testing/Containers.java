@@ -23,6 +23,11 @@ public final class Containers {
     /** Porta da API do SQS no ElasticMQ. */
     public static final int ELASTICMQ_PORT = 9324;
 
+    /** Contagem do limite de pedidos, mesma imagem do Compose. */
+    public static final String REDIS_IMAGE = "redis:8.12.2-alpine";
+
+    private static final int REDIS_PORT = 6379;
+
     private Containers() {
     }
 
@@ -42,6 +47,12 @@ public final class Containers {
             container = new RedpandaContainer(REDPANDA_IMAGE);
             sharedRedpanda = container;
         }
+        return container;
+    }
+
+    public static GenericContainer<?> redis() {
+        GenericContainer<?> container = new GenericContainer<>(REDIS_IMAGE);
+        container.addExposedPort(REDIS_PORT);
         return container;
     }
 

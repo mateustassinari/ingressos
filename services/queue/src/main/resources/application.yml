@@ -10,6 +10,15 @@ spring:
   threads:
     virtual:
       enabled: true
+  data:
+    redis:
+      # Contagem dos limites de pedidos. Local (infra/compose.yaml); em outro ambiente, vem da variável, com a senha.
+      url: ${REDIS_URL:redis://localhost:6379}
+      # Curtos: com o Redis fora do ar, os pedidos passam sem limite, e nenhum deve esperar muito por isso.
+      connect-timeout: PT0.5S
+      timeout: PT0.5S
+      repositories:
+        enabled: false
   datasource:
     # Valores para a máquina local (infra/compose.yaml); em outro ambiente, vêm das variáveis.
     url: ${QUEUE_DB_URL:jdbc:postgresql://localhost:5433/queue}
@@ -34,6 +43,11 @@ spring:
       enabled: true
 
 queue:
+  limits:
+    # Por conta: entrar, consultar e confirmar. A página pergunta, no máximo, 12 vezes por minuto.
+    queue-position:
+      limit: 60
+      window: PT1M
   identity:
     # Chaves públicas que conferem o token de login. Ficam em memória: com o principal fora do ar, quem já
     # está logado continua entrando na sala.

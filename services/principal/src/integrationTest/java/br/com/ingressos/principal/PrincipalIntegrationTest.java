@@ -1,6 +1,7 @@
 package br.com.ingressos.principal;
 
 import br.com.ingressos.testing.PostgresTestConfiguration;
+import br.com.ingressos.testing.RedisTestConfiguration;
 import br.com.ingressos.testing.RedpandaTestConfiguration;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
@@ -21,6 +22,8 @@ import org.springframework.context.annotation.Import;
 @SpringBootTest(properties = {
         "checkout.recovery.enabled=false",
         "payment.polling.enabled=false",
+        // Todos os testes saem do mesmo endereço.
+        "identity.limits.registrations.limit=1000",
         "payment.psp.health.enabled=false",
         "payment.polling.pending-after=PT0S",
         // O mesmo segredo com que os testes assinam o webhook.
@@ -29,6 +32,7 @@ import org.springframework.context.annotation.Import;
         "identity.cpf.encryption-keys.k1=aW50ZWdyYXRpb24tdGVzdC1jcGYtZW5jcnlwdC0wMzI=",
         "identity.cpf.lookup-key=aW50ZWdyYXRpb24tdGVzdC1jcGYtbG9va3VwLS0wMzI="})
 @AutoConfigureMockMvc
-@Import({PostgresTestConfiguration.class, RedpandaTestConfiguration.class, TestExternalServicesConfiguration.class})
+@Import({PostgresTestConfiguration.class, RedpandaTestConfiguration.class, RedisTestConfiguration.class,
+        TestExternalServicesConfiguration.class})
 public @interface PrincipalIntegrationTest {
 }

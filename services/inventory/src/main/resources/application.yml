@@ -11,6 +11,15 @@ spring:
   threads:
     virtual:
       enabled: true
+  data:
+    redis:
+      # Contagem dos limites de pedidos. Local (infra/compose.yaml); em outro ambiente, vem da variável, com a senha.
+      url: ${REDIS_URL:redis://localhost:6379}
+      # Curtos: com o Redis fora do ar, os pedidos passam sem limite, e nenhum deve esperar muito por isso.
+      connect-timeout: PT0.5S
+      timeout: PT0.5S
+      repositories:
+        enabled: false
   datasource:
     # Valores para a máquina local (infra/compose.yaml); em outro ambiente, vêm das variáveis.
     url: ${INVENTORY_DB_URL:jdbc:postgresql://localhost:5433/inventory}
@@ -35,6 +44,11 @@ spring:
       enabled: true
 
 inventory:
+  limits:
+    # Por conta: reservar e desistir.
+    holds:
+      limit: 20
+      window: PT1M
   queue:
     # Chaves públicas que conferem o token da fila. Ficam em memória: com a Fila fora do ar, quem já foi chamado
     # continua reservando.

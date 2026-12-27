@@ -1,6 +1,7 @@
 package br.com.ingressos.inventory;
 
 import br.com.ingressos.testing.PostgresTestConfiguration;
+import br.com.ingressos.testing.RedisTestConfiguration;
 import br.com.ingressos.testing.RedpandaTestConfiguration;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
@@ -19,6 +20,7 @@ import org.springframework.context.annotation.Import;
 @Retention(RetentionPolicy.RUNTIME)
 @SpringBootTest(properties = "inventory.hold.expiration.enabled=false")
 @AutoConfigureMockMvc
-@Import({PostgresTestConfiguration.class, RedpandaTestConfiguration.class, TestClockConfiguration.class})
+@Import({PostgresTestConfiguration.class, RedpandaTestConfiguration.class, RedisTestConfiguration.class,
+        TestClockConfiguration.class})
 public @interface InventoryIntegrationTest {
 }
