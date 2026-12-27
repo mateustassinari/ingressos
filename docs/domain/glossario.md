@@ -23,8 +23,9 @@
 | **Reserva** | `Hold` | Retenção de estoque com preço travado e prazo para pagar | Inventário | Pode ser parcial em setor numerado. Criada pelo cliente direto no Inventário |
 | **Preço travado** | `LockedPrice` | Preço do lote vigente no momento da reserva | Inventário | Não muda se o lote virar depois |
 | **Limites da sessão** | `PurchaseLimits` | Contadores por comprador (≤ N) e slots de titular (≤ 1 por CPF) | Inventário | Invariantes "agora" |
+| **Limite por conta** | `PurchaseLimit` | Quantos ingressos uma conta pode ter na sessão, somando reservados e comprados: 6 | Inventário | O pedido que passa do limite é recusado inteiro. Reserva vencida ou liberada deixa de contar |
 | **Slot de titular** | `HolderSlot` | A vaga de "1 ingresso por titular por sessão" ocupada por um CPF | Inventário | Toda troca de titular passa por aqui |
-| **Comprador** | `Buyer` | Conta verificada que paga o pedido | Checkout, Inventário (limite) | Limite: N ingressos por sessão |
+| **Comprador** | `Buyer` | Conta verificada que paga o pedido | Checkout, Inventário (limite) | Limite: 6 ingressos por sessão |
 | **Titular** | `TicketHolder` | Pessoa (conta verificada) que entra no evento com o ingresso | Titularidade, Inventário (limite), Check-in | Limite: 1 por sessão. Pode ser diferente do comprador |
 | **Pedido** | `Order` | Registro da compra e do pagamento; agrupa ingressos | Checkout | Arrependimento cancela o pedido inteiro |
 | **Ingresso** | `Ticket` | Direito nominal de entrar numa sessão | Titularidade | Ciclo: aguardando aceite → ativo → transferido (≤ 1×) → utilizado |

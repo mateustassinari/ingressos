@@ -8,6 +8,8 @@ import br.com.ingressos.inventory.domain.HoldReleased;
 import br.com.ingressos.inventory.domain.HoldStatus;
 import br.com.ingressos.inventory.domain.PriceLadder;
 import br.com.ingressos.inventory.domain.PriceTierAdvanced;
+import br.com.ingressos.inventory.domain.PurchaseLimit;
+import br.com.ingressos.inventory.domain.PurchaseLimitExceededException;
 import br.com.ingressos.inventory.domain.SeatLabel;
 import br.com.ingressos.inventory.domain.SeatRequest;
 import java.nio.charset.StandardCharsets;
@@ -33,16 +35,21 @@ public class ReservationService {
     private final SeatReservations reservations;
     private final IdempotencyKeys idempotencyKeys;
     private final Holds holds;
+    private final BuyerSeats buyerSeats;
+    private final PurchaseLimit limit;
     private final InventoryEventPublisher events;
     private final Clock clock;
     private final Duration holdDuration;
 
     public ReservationService(SeatReservations reservations,
-            IdempotencyKeys idempotencyKeys, Holds holds, InventoryEventPublisher events, Clock clock,
+            IdempotencyKeys idempotencyKeys, Holds holds, BuyerSeats buyerSeats, PurchaseLimit limit,
+            InventoryEventPublisher events, Clock clock,
             @Value("${inventory.hold.duration}") Duration holdDuration) {
         this.reservations = reservations;
         this.idempotencyKeys = idempotencyKeys;
         this.holds = holds;
+        this.buyerSeats = buyerSeats;
+        this.limit = limit;
         this.events = events;
         this.clock = clock;
         this.holdDuration = holdDuration;
@@ -57,6 +64,7 @@ public class ReservationService {
      * repetição encontraria os assentos ocupados pela primeira tentativa e diria "indisponível".
      *
      * @throws InvalidAdmissionTokenException se o comprador foi chamado para outra sessão
+     * @throws PurchaseLimitExceededException se o pedido passa do limite de ingressos da conta
      */
     @Transactional
     public Reservation reserve(Admission admission, IdempotencyKey key, SeatRequest request) {
@@ -71,6 +79,9 @@ public class ReservationService {
         if (previous.isPresent()) {
             return replay(previous.get(), fingerprint);
         }
+
+        // Depois da repetição: quem já está no limite ainda recebe de volta a reserva que tem.
+        limit.check(buyerSeats.countForUpdate(buyer, request.eventDayId()), request.seats().size());
 
         HoldId holdId = HoldId.random();
         Instant expiresAt = now.plus(holdDuration);

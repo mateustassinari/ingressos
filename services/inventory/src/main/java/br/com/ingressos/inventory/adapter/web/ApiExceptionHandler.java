@@ -8,6 +8,7 @@ import br.com.ingressos.inventory.application.HoldNotReleasableException;
 import br.com.ingressos.inventory.application.IdempotencyKeyReusedException;
 import br.com.ingressos.inventory.application.InvalidAdmissionTokenException;
 import br.com.ingressos.inventory.application.NoSeatAvailableException;
+import br.com.ingressos.inventory.domain.PurchaseLimitExceededException;
 import br.com.ingressos.shared.DomainRuleViolation;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
@@ -23,6 +24,14 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(DomainRuleViolation.class)
     ProblemDetail domainRule(DomainRuleViolation e) {
         return problem(HttpStatus.UNPROCESSABLE_CONTENT, "Regra de negócio violada", e.getMessage());
+    }
+
+    /** {@code remaining} diz quantos a conta ainda pode pegar, para a página ajustar a escolha. */
+    @ExceptionHandler(PurchaseLimitExceededException.class)
+    ProblemDetail purchaseLimit(PurchaseLimitExceededException e) {
+        ProblemDetail problem = problem(HttpStatus.UNPROCESSABLE_CONTENT, "Limite de ingressos", e.getMessage());
+        problem.setProperty("remaining", e.remaining());
+        return problem;
     }
 
     @ExceptionHandler(InvalidAdmissionTokenException.class)
