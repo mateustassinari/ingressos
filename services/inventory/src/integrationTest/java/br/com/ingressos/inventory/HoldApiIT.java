@@ -72,6 +72,22 @@ class HoldApiIT {
         assertThat(read(result, "$.detail").toString()).contains("Z99");
     }
 
+    /** Reservar e desistir sem parar serve para espiar o mapa: os dois contam, 20 por minuto. */
+    @Test
+    void reservingAndGivingUpOverAndOverIsLimited() {
+        UUID buyer = UUID.randomUUID();
+        for (int i = 0; i < 10; i++) {
+            MvcTestResult hold = api.reserve(eventDay, buyer, "[\"A1\"]");
+            assertThat(hold).hasStatus(HttpStatus.CREATED);
+            assertThat(api.release(HoldApi.holdId(hold), buyer)).hasStatus(HttpStatus.NO_CONTENT);
+        }
+
+        MvcTestResult refused = api.reserve(eventDay, buyer, "[\"A1\"]");
+
+        assertThat(refused).hasStatus(HttpStatus.TOO_MANY_REQUESTS).containsHeader("Retry-After");
+        assertThat(api.reserve(eventDay, UUID.randomUUID(), "[\"A1\"]")).hasStatus(HttpStatus.CREATED);
+    }
+
     @Test
     void missingTokenIsUnauthorized() {
         MvcTestResult result = mvc.post().uri("/event-days/" + eventDay.value() + "/holds")

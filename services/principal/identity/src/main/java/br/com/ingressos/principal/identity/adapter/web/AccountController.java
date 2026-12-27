@@ -7,6 +7,7 @@ import br.com.ingressos.principal.identity.domain.AccountId;
 import br.com.ingressos.principal.identity.domain.Cpf;
 import br.com.ingressos.principal.identity.domain.Email;
 import br.com.ingressos.principal.identity.domain.Password;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import java.net.URI;
@@ -25,13 +26,16 @@ import org.springframework.web.bind.annotation.RestController;
 class AccountController {
 
     private final AccountService accounts;
+    private final AccountLimits limits;
 
-    AccountController(AccountService accounts) {
+    AccountController(AccountService accounts, AccountLimits limits) {
         this.accounts = accounts;
+        this.limits = limits;
     }
 
     @PostMapping("/accounts")
-    ResponseEntity<AccountResponse> register(@Valid @RequestBody RegisterRequest body) {
+    ResponseEntity<AccountResponse> register(@Valid @RequestBody RegisterRequest body, HttpServletRequest request) {
+        limits.countRegistration(request.getRemoteAddr());
         Account account = accounts.register(body.name(), new Email(body.email()), new Password(body.password()),
                 new Cpf(body.cpf()));
         return ResponseEntity.created(URI.create("/accounts/me")).body(AccountResponse.from(account));
@@ -39,8 +43,9 @@ class AccountController {
 
     /** Devolve o token que vai no cabeçalho {@code Authorization: Bearer} dos outros pedidos. */
     @PostMapping("/accounts/login")
-    ResponseEntity<TokenResponse> login(@Valid @RequestBody LoginRequest body) {
-        AccessToken token = accounts.login(body.email(), body.password());
+    ResponseEntity<TokenResponse> login(@Valid @RequestBody LoginRequest body, HttpServletRequest request) {
+        AccessToken token = limits.countingWrongPasswords(body.email(), request.getRemoteAddr(),
+                () -> accounts.login(body.email(), body.password()));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(new TokenResponse(token.value(), "Bearer", token.expiresAt()));
     }

@@ -26,9 +26,9 @@ services/
   fake-psp/           meio de pagamento falso (8090)
   queue/              sala de espera (8085)
   demo/               página de demonstração da abertura de venda (8084)
-libs/                 architecture (regras), outbox, shared (Money), testing (containers e contratos)
+libs/                 architecture (regras), outbox, rate-limit, shared (Money), testing (containers e contratos)
 build-logic/          plugins de convenção do Gradle
-infra/compose.yaml    Postgres, Redpanda e ElasticMQ para rodar na máquina
+infra/compose.yaml    Postgres, Redpanda, ElasticMQ e Redis para rodar na máquina
 docs/adr/             decisões de arquitetura
 ```
 
@@ -66,6 +66,7 @@ buildSrc/**
 libs/architecture/**
 libs/testing/**
 libs/outbox/**
+libs/rate-limit/**
 services/queue/**
 services/inventory/**
 services/principal/checkout/**

@@ -37,7 +37,7 @@ Precisa de JDK 25 (se a máquina não tiver, o Gradle baixa) e de Docker para os
 Para subir o sistema inteiro na máquina:
 
 ```bash
-docker compose -f infra/compose.yaml up -d   # Postgres (5433), Redpanda (19092) e ElasticMQ (9324)
+docker compose -f infra/compose.yaml up -d   # Postgres (5433), Redpanda (19092), ElasticMQ (9324) e Redis (6379)
 ./gradlew bootJar                            # gera um jar por serviço
 java -jar services/principal/build/libs/principal.jar --spring.profiles.active=dev   # um terminal por serviço, com o JDK 25
 java -jar services/inventory/build/libs/inventory.jar
@@ -62,6 +62,20 @@ curl -X POST localhost:8080/accounts/login -H 'Content-Type: application/json' \
 ```
 
 O `accessToken` da resposta vale 1 hora e vai no cabeçalho `Authorization: Bearer` dos pedidos. Criar e publicar eventos ainda não exige login.
+
+### Limites de pedidos
+
+Quem insiste demais recebe 429, com o tempo de espera no cabeçalho `Retry-After`:
+
+| Ação | Conta por | Limite |
+| --- | --- | --- |
+| Errar a senha | E-mail e rede | 5 em 15 minutos |
+| Errar a senha, em qualquer conta | Rede | 100 em 15 minutos |
+| Criar conta | Rede | 20 em 10 minutos |
+| Entrar na fila, consultar e confirmar | Conta | 60 por minuto |
+| Reservar e desistir | Conta | 20 por minuto |
+
+Uma rede é um endereço IPv4 ou uma faixa /64 de IPv6. A contagem fica no Redis e vale para todas as instâncias. Sem o Redis, tudo funciona, mas sem limite. Os números ficam em `limits`, no `application.yml` de cada serviço.
 
 ### Sala de espera
 

@@ -16,6 +16,7 @@ dependencies {
     implementation(libs.spring.boot.starter.data.jpa)
     // Publicador do outbox: lê a tabela messaging.outbox e envia ao Redpanda (ADR 12).
     implementation(project(":libs:outbox"))
+    implementation(project(":libs:rate-limit"))
     implementation(libs.spring.boot.starter.kafka)
     // Documentação interativa da API em /swagger-ui.html, gerada a partir dos controllers.
     implementation(libs.springdoc.openapi.webmvc.ui)

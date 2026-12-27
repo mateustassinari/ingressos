@@ -9,6 +9,8 @@ import br.com.ingressos.inventory.domain.Hold;
 import br.com.ingressos.inventory.domain.HoldId;
 import br.com.ingressos.inventory.domain.SeatLabel;
 import br.com.ingressos.inventory.domain.SeatRequest;
+import br.com.ingressos.ratelimit.RateLimit;
+import br.com.ingressos.ratelimit.RateLimiter;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
@@ -39,9 +41,14 @@ class HoldController {
 
     private final AdmissionTokenVerifier tokens;
     private final ReservationService reservations;
+    private final RateLimiter limiter;
+    private final RateLimit accountLimit;
 
-    HoldController(AdmissionTokenVerifier tokens, ReservationService reservations) {
+    HoldController(AdmissionTokenVerifier tokens, ReservationService reservations, RateLimiter limiter,
+            RateLimit accountLimit) {
         this.tokens = tokens;
+        this.limiter = limiter;
+        this.accountLimit = accountLimit;
         this.reservations = reservations;
     }
 
@@ -54,7 +61,7 @@ class HoldController {
             @RequestHeader(name = TOKEN_HEADER, required = false) @Nullable String token,
             @RequestHeader(name = IDEMPOTENCY_HEADER) String idempotencyKey,
             @Valid @RequestBody HoldRequest body) {
-        Admission admission = tokens.verify(token == null ? "" : token);
+        Admission admission = admission(token);
         var request = new SeatRequest(new EventDayId(eventDayId), body.section(),
                 body.seats().stream().map(SeatLabel::parse).toList());
         var reservation = reservations.reserve(admission, new IdempotencyKey(idempotencyKey), request);
@@ -70,8 +77,15 @@ class HoldController {
     @DeleteMapping("/holds/{holdId}")
     ResponseEntity<Void> release(@PathVariable UUID holdId,
             @RequestHeader(name = TOKEN_HEADER, required = false) @Nullable String token) {
-        reservations.release(tokens.verify(token == null ? "" : token), new HoldId(holdId));
+        reservations.release(admission(token), new HoldId(holdId));
         return ResponseEntity.noContent().build();
+    }
+
+    /** Confere o token e conta o pedido: sem limite, reservar e desistir sem parar serviria para espiar o mapa. */
+    private Admission admission(@Nullable String token) {
+        Admission admission = tokens.verify(token == null ? "" : token);
+        limiter.count(accountLimit, admission.buyer().value().toString());
+        return admission;
     }
 
     record HoldRequest(@NotBlank String section, @NotEmpty List<String> seats) {

@@ -1,6 +1,7 @@
 package br.com.ingressos.queue;
 
 import br.com.ingressos.testing.PostgresTestConfiguration;
+import br.com.ingressos.testing.RedisTestConfiguration;
 import br.com.ingressos.testing.RedpandaTestConfiguration;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
@@ -24,6 +25,7 @@ import org.springframework.test.context.ActiveProfiles;
         "queue.calling.second-chance-after=3"})
 @ActiveProfiles("dev")
 @AutoConfigureMockMvc
-@Import({PostgresTestConfiguration.class, RedpandaTestConfiguration.class, TestQueueConfiguration.class})
+@Import({PostgresTestConfiguration.class, RedpandaTestConfiguration.class, RedisTestConfiguration.class,
+        TestQueueConfiguration.class})
 public @interface QueueIntegrationTest {
 }

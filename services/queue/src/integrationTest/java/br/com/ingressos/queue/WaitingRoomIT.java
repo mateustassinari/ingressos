@@ -206,6 +206,22 @@ class WaitingRoomIT {
         assertThat(usedTokens()).isZero();
     }
 
+    /** 60 pedidos por minuto, por conta: a do Davi não é afetada, e quem é barrado mantém o lugar. */
+    @Test
+    void accountThatAsksTooMuchHasToWait() {
+        enter(ana, human());
+        for (int i = 1; i < 60; i++) {
+            assertThat(place(ana)).hasStatus(HttpStatus.OK);
+        }
+
+        MvcTestResult refused = place(ana);
+
+        assertThat(refused).hasStatus(HttpStatus.TOO_MANY_REQUESTS).containsHeader("Retry-After");
+        assertThat(enter(ana, human())).hasStatus(HttpStatus.TOO_MANY_REQUESTS);
+        assertThat(enter(davi, human())).hasStatus(HttpStatus.CREATED);
+        assertThat(this.<Integer>read(place(davi), "$.peopleAhead")).isEqualTo(1);
+    }
+
     @Test
     void nobodyEntersBeforeTheRoomOpens() {
         UUID later = UUID.randomUUID();

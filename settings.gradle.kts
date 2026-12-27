@@ -31,6 +31,7 @@ include(
     "services:principal:payment",
     "libs:architecture",
     "libs:outbox",
+    "libs:rate-limit",
     "libs:shared",
     "libs:testing",
 )
