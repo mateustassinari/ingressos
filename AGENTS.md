@@ -28,7 +28,7 @@ services/
   demo/               página de demonstração da abertura de venda (8084)
 libs/                 architecture (regras), outbox, rate-limit, shared (Money), testing (containers e contratos)
 build-logic/          plugins de convenção do Gradle
-infra/compose.yaml    Postgres, Redpanda, ElasticMQ e Redis para rodar na máquina
+infra/compose.yaml    Postgres, Redpanda, ElasticMQ, Redis e Grafana (opcional) para rodar na máquina
 simulation/           venda simulada com robôs, no k6, e teste do serviço recém-ligado; fora do build e do CI
 docs/adr/             decisões de arquitetura
 ```

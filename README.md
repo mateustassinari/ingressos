@@ -138,6 +138,19 @@ HUMAN_VERIFICATION_PROVIDER=turnstile TURNSTILE_HOSTNAMES=example.com TURNSTILE_
   java -jar services/queue/build/app/queue.jar --spring.profiles.active=dev
 ```
 
+### Rastros e métricas
+
+Para ver no Grafana o que o principal está fazendo ([ADR 15](docs/adr/0015-observabilidade-opentelemetry.md)), suba a infraestrutura com o perfil `observability` e ligue o envio:
+
+```bash
+docker compose -f infra/compose.yaml --profile observability up -d   # a imagem ocupa 3,8 GB em disco e cerca de 0,5 GB de memória
+TELEMETRY_ENABLED=true java -jar services/principal/build/app/principal.jar --spring.profiles.active=dev
+```
+
+A tela fica em `localhost:3000`, sem senha. Em **Explore**, escolha **Tempo** para os rastros e **Prometheus** para as métricas. Os outros serviços ainda não enviam dados.
+
+O principal diz se está pronto para receber gente em `/actuator/health/readiness`: 503 enquanto liga e se aquece, 200 depois.
+
 ### Página de demonstração
 
 A página abre uma venda de verdade: publica uma sessão pelo principal e põe 300 compradores para reservar ao mesmo tempo em duas instalações do Inventário, a correta e uma com a reserva ingênua, que duplica assentos. Uma segunda cena esgota o Lote 1, deixa vencer a reserva de um comprador que não paga e mostra que os assentos voltam, mas o lote, não.

@@ -18,3 +18,4 @@ Cada decisão importante fica registrada num ADR (*Architecture Decision Record*
 | 12 | [Redpanda para eventos e SQS para tarefas](0012-redpanda-eventos-sqs-tarefas.md) | Aceita | 12/12/2026 |
 | 13 | [ElasticMQ como SQS local](0013-elasticmq-sqs-local.md) | Aceita | 14/12/2026 |
 | 14 | [Token da fila assinado com par de chaves](0014-token-da-fila-assinado.md) | Aceita | 21/12/2026 |
+| 15 | [OpenTelemetry nos serviços, com o Grafana numa imagem só na máquina](0015-observabilidade-opentelemetry.md) | Aceita | 28/12/2026 |
