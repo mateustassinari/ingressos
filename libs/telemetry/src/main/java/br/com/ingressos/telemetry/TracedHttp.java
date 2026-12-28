@@ -25,16 +25,23 @@ public final class TracedHttp {
         this.observations = observations;
     }
 
-    /** Para um serviço nosso: ele recebe o rastro e continua a mesma linha do tempo. */
-    public RestClient.Builder toOurService() {
-        return RestClient.builder().observationRegistry(observations);
+    /**
+     * Para um serviço nosso: ele recebe o rastro e continua a mesma linha do tempo.
+     *
+     * @param name o nome do outro serviço, que aparece no rastro e nas métricas
+     */
+    public RestClient.Builder toOurService(String name) {
+        return RestClient.builder().observationRegistry(observations)
+                .observationConvention(new NamedPeerConvention(name));
     }
 
     /**
      * Para uma empresa de fora, como o PSP. A chamada aparece no nosso rastro (quando saiu, quanto demorou, o que
      * respondeu), mas o número dele não sai daqui: é informação interna.
+     *
+     * @param name o nome da empresa, que aparece no rastro e nas métricas
      */
-    public RestClient.Builder toOutsider() {
-        return toOurService().requestInterceptor(WITHOUT_TRACE_HEADERS);
+    public RestClient.Builder toOutsider(String name) {
+        return toOurService(name).requestInterceptor(WITHOUT_TRACE_HEADERS);
     }
 }

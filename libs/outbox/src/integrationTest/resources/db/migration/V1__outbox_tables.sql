@@ -8,7 +8,8 @@ CREATE TABLE outbox (
     event_version integer      NOT NULL,
     payload       text         NOT NULL,
     created_at    timestamptz  NOT NULL,
-    published_at  timestamptz
+    published_at  timestamptz,
+    trace_parent  varchar(55)
 );
 CREATE INDEX outbox_unpublished_idx ON outbox (position) WHERE published_at IS NULL;
 

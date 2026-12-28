@@ -11,6 +11,7 @@ import br.com.ingressos.inventory.domain.SeatLabel;
 import br.com.ingressos.inventory.domain.SeatRequest;
 import br.com.ingressos.ratelimit.RateLimit;
 import br.com.ingressos.ratelimit.RateLimiter;
+import br.com.ingressos.telemetry.TraceTags;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
@@ -66,6 +67,7 @@ class HoldController {
                 body.seats().stream().map(SeatLabel::parse).toList());
         var reservation = reservations.reserve(admission, new IdempotencyKey(idempotencyKey), request);
         Hold hold = reservation.hold();
+        TraceTags.hold(hold.id().value());
         var response = ResponseEntity.created(URI.create("/holds/" + hold.id().value()));
         if (reservation.replayed()) {
             response.header(REPLAYED_HEADER, "true");
@@ -77,6 +79,7 @@ class HoldController {
     @DeleteMapping("/holds/{holdId}")
     ResponseEntity<Void> release(@PathVariable UUID holdId,
             @RequestHeader(name = TOKEN_HEADER, required = false) @Nullable String token) {
+        TraceTags.hold(holdId);
         reservations.release(admission(token), new HoldId(holdId));
         return ResponseEntity.noContent().build();
     }

@@ -2,6 +2,10 @@ package br.com.ingressos.notification.adapter.sqs
 
 import br.com.ingressos.notification.application.EmailDelivery
 import br.com.ingressos.notification.config.EmailQueueProperties
+import br.com.ingressos.telemetry.StoredTrace
+import br.com.ingressos.telemetry.TraceTags
+import io.micrometer.observation.Observation
+import io.micrometer.observation.ObservationRegistry
 import java.time.Duration
 import org.slf4j.LoggerFactory
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty
@@ -27,6 +31,7 @@ class EmailQueueWorker(
     private val queue: EmailQueueUrl,
     private val delivery: EmailDelivery,
     private val json: JsonMapper,
+    private val observations: ObservationRegistry,
     properties: EmailQueueProperties,
 ) : SmartLifecycle {
 
@@ -69,6 +74,7 @@ class EmailQueueWorker(
                 .maxNumberOfMessages(10)
                 .waitTimeSeconds(waitTime.toSeconds().toInt())
                 .messageSystemAttributeNames(MessageSystemAttributeName.APPROXIMATE_RECEIVE_COUNT)
+                .messageAttributeNames(StoredTrace.HEADER)
         }.messages()
         messages.forEach(::process)
         return messages.size
@@ -76,7 +82,7 @@ class EmailQueueWorker(
 
     private fun process(message: Message) {
         try {
-            delivery.deliver(json.readValue(message.body(), EmailTaskMessage::class.java).toTask())
+            StoredTrace.resume(message.messageAttributes()[StoredTrace.HEADER]?.stringValue()) { deliver(message) }
             sqs.deleteMessage { it.queueUrl(queue.value).receiptHandle(message.receiptHandle()) }
         } catch (e: Exception) {
             val attempt = message.attributes()[MessageSystemAttributeName.APPROXIMATE_RECEIVE_COUNT]
@@ -88,6 +94,15 @@ class EmailQueueWorker(
                     .receiptHandle(message.receiptHandle())
                     .visibilityTimeout(delay.toSeconds().toInt())
             }
+        }
+    }
+
+    /** Cada tentativa é uma etapa do mesmo rastro; a que falhou aparece com o erro. */
+    private fun deliver(message: Message) {
+        Observation.createNotStarted("email.delivery", observations).observe {
+            val task = json.readValue(message.body(), EmailTaskMessage::class.java).toTask()
+            TraceTags.order(task.orderId)
+            delivery.deliver(task)
         }
     }
 

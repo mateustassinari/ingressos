@@ -46,14 +46,14 @@ class TracedHttpTest {
 
     @Test
     void ourServicesReceiveTheTrace() {
-        call(http.toOurService());
+        call(http.toOurService("inventory"));
 
         assertThat(received.get()).containsKeys("Traceparent", "Tracestate", "Baggage");
     }
 
     @Test
     void outsidersDoNotReceiveTheTraceButTheCallIsObserved() {
-        call(http.toOutsider());
+        call(http.toOutsider("psp"));
 
         assertThat(received.get()).doesNotContainKeys("Traceparent", "Tracestate", "Baggage");
         assertThat(observed).hasValue(1);

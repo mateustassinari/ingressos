@@ -3,6 +3,7 @@ package br.com.ingressos.principal.payment.adapter.web;
 import br.com.ingressos.outbox.ProcessedEvents;
 import br.com.ingressos.principal.payment.application.PaymentResultService;
 import br.com.ingressos.principal.payment.adapter.psp.HttpPspClient;
+import br.com.ingressos.principal.payment.adapter.tracing.PaymentTraces;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
@@ -39,14 +40,16 @@ class PspWebhookController {
     private final ProcessedEvents processed;
     private final TransactionOperations transactions;
     private final JsonMapper json;
+    private final PaymentTraces traces;
 
     PspWebhookController(WebhookSignatureVerifier signatures, PaymentResultService results, ProcessedEvents processed,
-            TransactionOperations transactions, JsonMapper json) {
+            TransactionOperations transactions, JsonMapper json, PaymentTraces traces) {
         this.signatures = signatures;
         this.results = results;
         this.processed = processed;
         this.transactions = transactions;
         this.json = json;
+        this.traces = traces;
     }
 
     @PostMapping("/payments/psp/webhook")
@@ -66,6 +69,7 @@ class PspWebhookController {
         if (alreadyProcessed(eventId)) {
             return ResponseEntity.ok().build();
         }
+        traces.linkToOrder(event.paymentId());
         results.decided(event.paymentId(), HttpPspClient.status(event.status()));
         transactions.executeWithoutResult(status -> processed.markProcessed(CONSUMER, eventId));
         return ResponseEntity.ok().build();

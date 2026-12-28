@@ -3,6 +3,7 @@ package br.com.ingressos.notification.adapter.messaging
 import br.com.ingressos.notification.application.CheckoutEventHandler
 import br.com.ingressos.notification.domain.CheckoutEvent
 import br.com.ingressos.outbox.OutboxHeaders
+import br.com.ingressos.telemetry.TraceTags
 import java.util.UUID
 import org.apache.kafka.clients.consumer.ConsumerRecord
 import org.springframework.kafka.annotation.KafkaListener
@@ -29,6 +30,7 @@ class CheckoutEventsListener(
             "RefundIssued" -> read(record, type, RefundIssuedV1::class.java).toEvent(eventId(record))
             else -> return
         }
+        TraceTags.order(event.orderId)
         handler.handle(event)
     }
 

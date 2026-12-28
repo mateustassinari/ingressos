@@ -67,7 +67,7 @@ class VerificationConfig {
                 .clock(clock)
                 .build());
         return new TurnstileHumanVerification(
-                http.toOutsider().baseUrl(properties.url().toString()).requestFactory(requests).build(),
+                http.toOutsider("cloudflare").baseUrl(properties.url().toString()).requestFactory(requests).build(),
                 properties.secretKey(), properties.hostnames(), breaker);
     }
 

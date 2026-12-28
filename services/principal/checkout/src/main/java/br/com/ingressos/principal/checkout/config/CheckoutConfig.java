@@ -27,7 +27,7 @@ class CheckoutConfig {
             @Value("${checkout.inventory.read-timeout}") Duration readTimeout) {
         var requests = new JdkClientHttpRequestFactory(HttpClient.newBuilder().connectTimeout(connectTimeout).build());
         requests.setReadTimeout(readTimeout);
-        return new HttpHoldGateway(http.toOurService().baseUrl(baseUrl).requestFactory(requests).build());
+        return new HttpHoldGateway(http.toOurService("inventory").baseUrl(baseUrl).requestFactory(requests).build());
     }
 
 }
