@@ -33,7 +33,7 @@ class PaymentConfig {
             @Value("${payment.psp.circuit-breaker.failure-percentage}") int failurePercentage, Clock clock) {
         var requests = new JdkClientHttpRequestFactory(HttpClient.newBuilder().connectTimeout(connectTimeout).build());
         requests.setReadTimeout(readTimeout);
-        var psp = new HttpPspClient(http.toOutsider().baseUrl(baseUrl).requestFactory(requests).build());
+        var psp = new HttpPspClient(http.toOutsider("psp").baseUrl(baseUrl).requestFactory(requests).build());
         return new CircuitBreakerPspClient(psp, psp::ping,
                 new CircuitBreakerPspClient.Opening(window, minimumCalls, failurePercentage), clock);
     }

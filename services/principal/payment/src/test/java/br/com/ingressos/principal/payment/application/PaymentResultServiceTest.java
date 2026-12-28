@@ -37,7 +37,8 @@ class PaymentResultServiceTest {
                     notified.add("DECLINED");
                 }
             },
-            TransactionOperations.withoutTransaction(), Clock.fixed(NOW, ZoneOffset.UTC), Duration.ofMinutes(2));
+            TransactionOperations.withoutTransaction(), Clock.fixed(NOW, ZoneOffset.UTC), Duration.ofMinutes(2),
+            (paymentId, check) -> check.getAsBoolean());
 
     @Test
     void firstFinalDecisionIsRecordedAndNotified() {

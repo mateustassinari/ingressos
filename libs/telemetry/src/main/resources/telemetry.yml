@@ -1,5 +1,13 @@
 # Rastros e métricas de todo serviço (ADR 15). Cada um importa este arquivo e só acrescenta o que for dele.
 # O envio nasce desligado: sem o Grafana no ar, cada tentativa seria um erro no registro.
+spring:
+  kafka:
+    # Um evento publicado e cada leitura dele aparecem no rastro. Só vale para quem usa o Kafka.
+    template:
+      observation-enabled: true
+    listener:
+      observation-enabled: true
+
 management:
   health:
     defaults:

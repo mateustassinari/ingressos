@@ -10,6 +10,8 @@ dependencies {
     api(libs.spring.kafka)
     api(libs.spring.jdbc)
     implementation(libs.slf4j.api)
+    // O evento leva o rastro de quem o gravou (ADR 15).
+    implementation(project(":libs:telemetry"))
 
     integrationTestImplementation(project(":libs:testing"))
     integrationTestImplementation(libs.spring.boot.starter.jdbc)

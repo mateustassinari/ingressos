@@ -3,6 +3,7 @@ package br.com.ingressos.principal.payment.adapter.persistence;
 import br.com.ingressos.principal.payment.application.PspPayments;
 import br.com.ingressos.principal.payment.domain.PspPayment;
 import br.com.ingressos.principal.payment.domain.PspPaymentStatus;
+import br.com.ingressos.telemetry.StoredTrace;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -21,7 +22,7 @@ class JpaPspPayments implements PspPayments {
     @Override
     public void saveIfAbsent(PspPayment payment) {
         if (!jpa.existsById(payment.paymentId())) {
-            jpa.save(new PspPaymentEntity(payment));
+            jpa.save(new PspPaymentEntity(payment, StoredTrace.current()));
         }
     }
 

@@ -1,5 +1,6 @@
 package br.com.ingressos.outbox;
 
+import br.com.ingressos.telemetry.StoredTrace;
 import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
 import java.time.Clock;
@@ -11,6 +12,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import org.apache.kafka.clients.producer.ProducerRecord;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -82,7 +84,8 @@ public class OutboxPublisher {
         }
 
         List<Row> pending = jdbc.sql("""
-                SELECT position, id, topic, message_key, event_type, event_version, payload FROM %s
+                SELECT position, id, topic, message_key, event_type, event_version, payload, trace_parent
+                FROM %s
                 WHERE published_at IS NULL
                 ORDER BY position
                 LIMIT :limit
@@ -90,7 +93,7 @@ public class OutboxPublisher {
                 .param("limit", BATCH_SIZE)
                 .query((rs, n) -> new Row(rs.getLong("position"), rs.getObject("id", UUID.class),
                         rs.getString("topic"), rs.getString("message_key"), rs.getString("event_type"),
-                        rs.getInt("event_version"), rs.getString("payload")))
+                        rs.getInt("event_version"), rs.getString("payload"), rs.getString("trace_parent")))
                 .list();
 
         List<Long> sent = new ArrayList<>();
@@ -126,11 +129,13 @@ public class OutboxPublisher {
         record.headers().add(OutboxHeaders.EVENT_TYPE, row.eventType().getBytes(StandardCharsets.UTF_8));
         record.headers().add(OutboxHeaders.EVENT_VERSION,
                 String.valueOf(row.eventVersion()).getBytes(StandardCharsets.UTF_8));
-        kafka.send(record).get(SEND_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
+        // O envio, e quem ler o evento, continuam o rastro de quem o gravou.
+        var sent = StoredTrace.resume(row.trace(), () -> kafka.send(record));
+        sent.get(SEND_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
     }
 
     private record Row(long position, UUID id, String topic, String key, String eventType, int eventVersion,
-            String payload) {
+            String payload, @Nullable String trace) {
     }
 
     private record Batch(int sent, boolean stoppedEarly) {

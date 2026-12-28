@@ -1,6 +1,8 @@
 package br.com.ingressos.outbox;
 
+import br.com.ingressos.telemetry.StoredTrace;
 import java.sql.Timestamp;
+import java.sql.Types;
 import java.time.Clock;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -22,7 +24,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
  *     event_version integer      NOT NULL,
  *     payload       text         NOT NULL,
  *     created_at    timestamptz  NOT NULL,
- *     published_at  timestamptz
+ *     published_at  timestamptz,
+ *     trace_parent  varchar(55)                -- rastro de quem gravou o evento
  * );
  * CREATE INDEX outbox_unpublished_idx ON outbox (position) WHERE published_at IS NULL;
  * </pre>
@@ -49,8 +52,9 @@ public class OutboxWriter {
     public UUID append(String topic, String key, String eventType, int eventVersion, String payload) {
         UUID id = UUID.randomUUID();
         jdbc.sql("""
-                INSERT INTO %s (id, topic, message_key, event_type, event_version, payload, created_at)
-                VALUES (:id, :topic, :key, :type, :version, :payload, :createdAt)
+                INSERT INTO %s (id, topic, message_key, event_type, event_version, payload, created_at,
+                    trace_parent)
+                VALUES (:id, :topic, :key, :type, :version, :payload, :createdAt, :trace)
                 """.formatted(table))
                 .param("id", id)
                 .param("topic", topic)
@@ -59,6 +63,7 @@ public class OutboxWriter {
                 .param("version", eventVersion)
                 .param("payload", payload)
                 .param("createdAt", Timestamp.from(clock.instant()))
+                .param("trace", StoredTrace.current(), Types.VARCHAR)
                 .update();
         return id;
     }

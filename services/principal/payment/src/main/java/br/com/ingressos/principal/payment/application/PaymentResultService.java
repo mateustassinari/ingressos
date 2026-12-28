@@ -32,16 +32,18 @@ public class PaymentResultService {
     private final TransactionOperations transactions;
     private final Clock clock;
     private final Duration pendingAfter;
+    private final PendingCheckTrace trace;
 
     public PaymentResultService(PspPayments payments, PspClient psp, PaymentResults checkout,
             TransactionOperations transactions, Clock clock,
-            @Value("${payment.polling.pending-after}") Duration pendingAfter) {
+            @Value("${payment.polling.pending-after}") Duration pendingAfter, PendingCheckTrace trace) {
         this.payments = payments;
         this.psp = psp;
         this.checkout = checkout;
         this.transactions = transactions;
         this.clock = clock;
         this.pendingAfter = pendingAfter;
+        this.trace = trace;
     }
 
     /**
@@ -94,9 +96,7 @@ public class PaymentResultService {
         int decided = 0;
         for (PspPayment payment : pending == null ? List.<PspPayment>of() : pending) {
             try {
-                PspPaymentStatus status = psp.find(payment.paymentId()).status();
-                if (status.isFinal()) {
-                    decided(payment.paymentId(), status);
+                if (trace.follow(payment.paymentId(), () -> check(payment.paymentId()))) {
                     decided++;
                 }
             } catch (PspUnavailableException e) {
@@ -105,5 +105,13 @@ public class PaymentResultService {
             }
         }
         return decided;
+    }
+
+    private boolean check(String paymentId) {
+        PspPaymentStatus status = psp.find(paymentId).status();
+        if (status.isFinal()) {
+            decided(paymentId, status);
+        }
+        return status.isFinal();
     }
 }

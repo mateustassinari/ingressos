@@ -5,6 +5,7 @@ import br.com.ingressos.principal.checkout.domain.BuyerId;
 import br.com.ingressos.principal.checkout.domain.Order;
 import br.com.ingressos.principal.checkout.domain.OrderId;
 import br.com.ingressos.shared.Money;
+import br.com.ingressos.telemetry.TraceTags;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -47,6 +48,8 @@ class OrderController {
             @Valid @RequestBody PlaceOrderRequest body) {
         var placement = checkout.place(buyer(login), body.holdId(), idempotencyKey);
         Order order = placement.order();
+        TraceTags.order(order.id().value());
+        TraceTags.hold(order.holdId());
         var response = ResponseEntity.created(URI.create("/orders/" + order.id().value()));
         if (placement.replayed()) {
             response.header(REPLAYED_HEADER, "true");

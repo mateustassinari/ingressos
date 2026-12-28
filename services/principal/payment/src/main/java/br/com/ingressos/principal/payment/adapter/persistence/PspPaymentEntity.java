@@ -11,6 +11,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 @Entity
 @Table(name = "psp_payment", schema = "payment")
@@ -35,16 +36,21 @@ class PspPaymentEntity {
     @Column(name = "updated_at")
     private Instant updatedAt;
 
+    /** O rastro do pedido que criou a cobrança (ADR 15). Fica fora do domínio: nenhuma regra depende dele. */
+    @Column(name = "trace_parent")
+    private @Nullable String traceParent;
+
     protected PspPaymentEntity() {
     }
 
-    PspPaymentEntity(PspPayment payment) {
+    PspPaymentEntity(PspPayment payment, @Nullable String traceParent) {
         this.paymentId = payment.paymentId();
         this.orderId = payment.orderId();
         this.amountCents = payment.amount().cents();
         this.status = payment.status();
         this.createdAt = payment.createdAt();
         this.updatedAt = payment.createdAt();
+        this.traceParent = traceParent;
     }
 
     void decide(PspPaymentStatus decided, Instant now) {

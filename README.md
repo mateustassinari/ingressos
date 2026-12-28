@@ -147,7 +147,14 @@ docker compose -f infra/compose.yaml --profile observability up -d   # 3,8 GB em
 export TELEMETRY_ENABLED=true                                        # em cada terminal, antes do java -jar
 ```
 
-A tela fica em `localhost:3000`, sem senha. Em **Explore**, escolha **Tempo** para os rastros e **Prometheus** para as métricas. Um `POST /orders`, por exemplo, mostra o principal, o Inventário e a chamada ao PSP numa linha do tempo só.
+A tela fica em `localhost:3000`, sem senha. Em **Explore**, escolha **Tempo** para os rastros e **Prometheus** para as métricas. Um `POST /orders`, por exemplo, mostra o principal, o Inventário e a chamada ao PSP numa linha do tempo só. O aviso de pagamento aprovado mostra o resto, até o e-mail, com um link para o pedido.
+
+Para achar tudo de um pedido ou de uma reserva, busque pelo id:
+
+```
+{ span.ingressos.order.id = "1bc985ca-f05d-4902-b0ad-cb951d2db50d" }
+{ span.ingressos.hold.id = "6115bf2c-4476-42a3-a70d-8c6f231fba3a" }
+```
 
 Enviam dados o principal, a Fila, o Inventário e a Notificação. O PSP falso e a página de demonstração, não: fazem o papel de quem está de fora, e o número do rastro nunca é enviado a uma empresa de fora.
 

@@ -3,6 +3,7 @@ package br.com.ingressos.inventory.adapter.web;
 import br.com.ingressos.inventory.application.HoldConfirmationService;
 import br.com.ingressos.inventory.domain.BuyerId;
 import br.com.ingressos.inventory.domain.HoldId;
+import br.com.ingressos.telemetry.TraceTags;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import java.util.UUID;
@@ -34,6 +35,7 @@ class CheckoutHoldController {
     @PostMapping("/internal/holds/{holdId}/confirmation-start")
     HoldController.HoldResponse startConfirmation(@PathVariable UUID holdId,
             @Valid @RequestBody StartConfirmationRequest body) {
+        TraceTags.hold(holdId);
         return HoldController.HoldResponse.from(
                 confirmations.startConfirmation(new HoldId(holdId), new BuyerId(body.buyerId())));
     }
@@ -41,12 +43,14 @@ class CheckoutHoldController {
     /** Pagamento aprovado: os assentos viram venda. */
     @PostMapping("/internal/holds/{holdId}/confirmation")
     HoldController.HoldResponse confirm(@PathVariable UUID holdId) {
+        TraceTags.hold(holdId);
         return HoldController.HoldResponse.from(confirmations.confirm(new HoldId(holdId)));
     }
 
     /** Pagamento recusado: a reserva é liberada e os assentos voltam ao estoque. */
     @PostMapping("/internal/holds/{holdId}/payment-failure")
     HoldController.HoldResponse releaseForFailedPayment(@PathVariable UUID holdId) {
+        TraceTags.hold(holdId);
         return HoldController.HoldResponse.from(confirmations.releaseForFailedPayment(new HoldId(holdId)));
     }
 
