@@ -26,7 +26,7 @@ services/
   fake-psp/           meio de pagamento falso (8090)
   queue/              sala de espera (8085)
   demo/               página de demonstração da abertura de venda (8084)
-libs/                 architecture (regras), outbox, rate-limit, shared (Money), telemetry (rastros, métricas e clientes HTTP), testing (containers e contratos)
+libs/                 architecture (regras), outbox, rate-limit, shared (Money), telemetry (rastros, métricas, registros e clientes HTTP), testing (containers e contratos)
 build-logic/          plugins de convenção do Gradle
 infra/compose.yaml    Postgres, Redpanda, ElasticMQ, Redis e Grafana (opcional) para rodar na máquina
 simulation/           venda simulada com robôs, no k6, e teste do serviço recém-ligado; fora do build e do CI
@@ -41,6 +41,7 @@ docs/adr/             decisões de arquitetura
 - **Idioma:** identificadores em inglês, inclusive nomes de testes; comentários, Javadoc e mensagens em português do Brasil. Nomes do domínio seguem a coluna "nome no código" do [glossário](docs/domain/glossario.md).
 - **Testes:** os rápidos ficam em `src/test`, sem Spring nem Docker. Os de integração ficam em `src/integrationTest`, terminam em `IT` e usam os containers de `libs/testing`.
 - **Chamadas HTTP:** todo cliente sai do `TracedHttp` (`libs/telemetry`), que separa serviço nosso de empresa de fora.
+- **Registros:** nunca escrever CPF, nome, e-mail, senha ou token; use o id. O filtro da `libs/telemetry` é a segunda proteção, e não pega nomes.
 - **Trabalho feito depois** (evento, mensagem na fila): guarda o rastro com o `StoredTrace` e o retoma na hora de fazer.
 - **Eventos entre serviços:** o JSON de cada evento tem um exemplo em `libs/testing/src/main/resources/contracts/`, conferido por quem publica e por quem consome.
 

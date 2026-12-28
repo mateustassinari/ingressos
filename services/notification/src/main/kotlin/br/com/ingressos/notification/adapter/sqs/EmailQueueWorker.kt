@@ -76,13 +76,16 @@ class EmailQueueWorker(
                 .messageSystemAttributeNames(MessageSystemAttributeName.APPROXIMATE_RECEIVE_COUNT)
                 .messageAttributeNames(StoredTrace.HEADER)
         }.messages()
-        messages.forEach(::process)
+        messages.forEach { message ->
+            // Tudo o que acontecer com a mensagem, inclusive o aviso de uma falha, fica no rastro do evento (ADR 15).
+            StoredTrace.resume(message.messageAttributes()[StoredTrace.HEADER]?.stringValue()) { process(message) }
+        }
         return messages.size
     }
 
     private fun process(message: Message) {
         try {
-            StoredTrace.resume(message.messageAttributes()[StoredTrace.HEADER]?.stringValue()) { deliver(message) }
+            deliver(message)
             sqs.deleteMessage { it.queueUrl(queue.value).receiptHandle(message.receiptHandle()) }
         } catch (e: Exception) {
             val attempt = message.attributes()[MessageSystemAttributeName.APPROXIMATE_RECEIVE_COUNT]

@@ -2,7 +2,11 @@ package br.com.ingressos.telemetry;
 
 import io.micrometer.observation.ObservationPredicate;
 import io.micrometer.observation.ObservationRegistry;
+import io.opentelemetry.api.OpenTelemetry;
+import io.opentelemetry.sdk.trace.export.SpanExporter;
+import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -15,6 +19,23 @@ public class TelemetryAutoConfiguration {
     @Bean
     TracedHttp tracedHttp(ObservationRegistry observations) {
         return new TracedHttp(observations);
+    }
+
+    /** Todo exportador de rastros, inclusive um que alguém acrescente depois, passa pelo filtro. */
+    @Bean
+    static BeanPostProcessor safeSpanExporters() {
+        return new BeanPostProcessor() {
+            @Override
+            public Object postProcessAfterInitialization(Object bean, String name) {
+                return bean instanceof SpanExporter exporter ? new SafeSpanExporter(exporter) : bean;
+            }
+        };
+    }
+
+    @Bean
+    @ConditionalOnBooleanProperty("management.logging.export.enabled")
+    LogShipping logShipping(OpenTelemetry telemetry) {
+        return new LogShipping(telemetry);
     }
 
     @Configuration(proxyBeanMethods = false)

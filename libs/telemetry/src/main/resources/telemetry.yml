@@ -1,4 +1,4 @@
-# Rastros e métricas de todo serviço (ADR 15). Cada um importa este arquivo e só acrescenta o que for dele.
+# Rastros, métricas e registros de todo serviço (ADR 15). Cada um importa este arquivo e só acrescenta o que for dele.
 # O envio nasce desligado: sem o Grafana no ar, cada tentativa seria um erro no registro.
 spring:
   kafka:
@@ -19,6 +19,9 @@ management:
       endpoint: ${OTLP_ENDPOINT:http://localhost:4318}
     resource-attributes:
       service.namespace: ingressos
+  logging:
+    export:
+      enabled: ${TELEMETRY_ENABLED:false}
   tracing:
     export:
       enabled: ${TELEMETRY_ENABLED:false}
