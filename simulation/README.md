@@ -46,12 +46,31 @@ A sala abre 15 segundos antes da venda. Cada conta é criada pela API, com um CP
 - **Quantos ingressos seriam pagos.** Conta o que foi reservado; a venda termina quando os 500 assentos têm dono.
 - **A capacidade em produção.** O k6 e os serviços dividem a mesma máquina (WSL, 14 processadores lógicos, 10 GB de memória).
 
+## Serviço recém-ligado
+
+Outra pergunta, em outro teste: **um serviço que acabou de ligar aguenta a primeira leva de pedidos?** É o caso de um servidor criado no meio da abertura de vendas. O teste liga o principal do zero e manda 40 cadastros no mesmo instante. Em cada jeito de ligar, foram duas baterias de 8 vezes:
+
+| Como o principal é ligado | Travou | Tempo da primeira leva |
+| --- | --- | --- |
+| Do jar único do Spring Boot | **8 de 16** | 0,9 a 1,7 s, quando não travou |
+| Desempacotado | **0 de 16** | 0,9 a 1,5 s |
+| Desempacotado e aquecido | 0 de 8 | **0,4 a 0,9 s** |
+
+- **Por que trava:** o Java carrega cada classe no primeiro uso, e quem lê as bibliotecas de dentro do jar único é um leitor com uma trava. Uma virtual thread que espera uma classe carregar não cede a thread do sistema. Se todas ficam assim, quem recebeu a trava não tem onde rodar, e o serviço para de vez.
+- **O que mudou:** os serviços rodam desempacotados (`./gradlew unpack`), sem esse leitor. O principal também se aquece: ao ligar, manda três cadastros inválidos a si mesmo, que são recusados sem chegar ao banco.
+- **O que não prova:** zero em 16 é um bom sinal, não uma garantia. O aquecimento só carrega o que esses pedidos usam. Os testes rodaram na mesma máquina, com os três jeitos ligando ao mesmo tempo.
+
+```bash
+./gradlew unpack
+./simulation/fresh-start.sh 8    # 8 vezes de cada jeito: levou 2 minutos e meio; só no Linux
+```
+
 ## Como rodar
 
 Precisa de JDK 25 e de Docker. O k6 roda numa imagem, sem instalar nada. Pare antes o que estiver usando as portas de desenvolvimento: a simulação sobe uma infraestrutura própria nelas e a apaga no fim.
 
 ```bash
-./gradlew bootJar
+./gradlew unpack
 ./simulation/run.sh            # 3 rodadas de cada situação: levou cerca de 40 minutos
 ./simulation/run.sh 1 limit    # 1 rodada, só com todas as defesas (none, queue ou limit)
 ```

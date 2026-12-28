@@ -2,7 +2,7 @@
 # Recebe as mesmas sessões do catálogo, mas tem estoque próprio, num schema à parte do mesmo banco,
 # e não publica eventos: as reservas dela não chegam ao Checkout nem à Notificação.
 #
-#   java -jar services/inventory/build/libs/inventory.jar --spring.profiles.active=naive
+#   java -jar services/inventory/build/app/inventory.jar --spring.profiles.active=naive
 
 server:
   port: ${INVENTORY_NAIVE_PORT:8083}

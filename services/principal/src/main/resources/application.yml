@@ -129,3 +129,7 @@ payment:
     # Consulta as cobranças pendentes há mais que isso: o webhook normal chega antes.
     pending-after: PT2M
     interval: PT1M
+
+# Alguns pedidos ao próprio serviço quando ele liga, para a primeira leva de compradores não esperar o Java carregar.
+warm-up:
+  enabled: true

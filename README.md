@@ -50,13 +50,15 @@ Para subir o sistema inteiro na máquina:
 
 ```bash
 docker compose -f infra/compose.yaml up -d   # Postgres (5433), Redpanda (19092), ElasticMQ (9324) e Redis (6379)
-./gradlew bootJar                            # gera um jar por serviço
-java -jar services/principal/build/libs/principal.jar --spring.profiles.active=dev   # um terminal por serviço, com o JDK 25
-java -jar services/inventory/build/libs/inventory.jar
-java -jar services/fake-psp/build/libs/fake-psp.jar --spring.profiles.active=dev
-java -jar services/notification/build/libs/notification.jar
-java -jar services/queue/build/libs/queue.jar --spring.profiles.active=dev
+./gradlew unpack                             # deixa cada serviço pronto em build/app
+java -jar services/principal/build/app/principal.jar --spring.profiles.active=dev   # um terminal por serviço, com o JDK 25
+java -jar services/inventory/build/app/inventory.jar
+java -jar services/fake-psp/build/app/fake-psp.jar --spring.profiles.active=dev
+java -jar services/notification/build/app/notification.jar
+java -jar services/queue/build/app/queue.jar --spring.profiles.active=dev
 ```
+
+Os serviços rodam desempacotados, com as bibliotecas em `lib/`, e não do jar único do Spring Boot: dele, a primeira leva de pedidos chegou a [travar o principal](simulation/README.md#serviço-recém-ligado).
 
 O perfil `dev` traz os segredos da máquina local: o do webhook, igual no principal e no PSP falso, e as chaves que protegem o CPF. As que assinam os tokens de login e da fila são criadas a cada subida. Fora dela, cada um vem de uma variável de ambiente (`PSP_WEBHOOK_SECRET`, `IDENTITY_CPF_KEY`, `IDENTITY_CPF_LOOKUP_KEY`, `IDENTITY_SIGNING_KEY` e `QUEUE_SIGNING_KEY`), e sem elas o serviço não sobe.
 
@@ -133,7 +135,7 @@ Para testar com a Cloudflare sem criar conta, use as [chaves públicas de teste]
 
 ```bash
 HUMAN_VERIFICATION_PROVIDER=turnstile TURNSTILE_HOSTNAMES=example.com TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA \
-  java -jar services/queue/build/libs/queue.jar --spring.profiles.active=dev
+  java -jar services/queue/build/app/queue.jar --spring.profiles.active=dev
 ```
 
 ### Página de demonstração
@@ -143,9 +145,9 @@ A página abre uma venda de verdade: publica uma sessão pelo principal e põe 3
 Com o Postgres, o Redpanda e o principal rodando como acima, suba as duas instalações do Inventário com o perfil `demo` (a reserva vence em 8 s) e a página:
 
 ```bash
-java -jar services/inventory/build/libs/inventory.jar --spring.profiles.active=demo
-java -jar services/inventory/build/libs/inventory.jar --spring.profiles.active=naive,demo   # a ingênua, na 8083
-java -jar services/demo/build/libs/demo.jar
+java -jar services/inventory/build/app/inventory.jar --spring.profiles.active=demo
+java -jar services/inventory/build/app/inventory.jar --spring.profiles.active=naive,demo   # a ingênua, na 8083
+java -jar services/demo/build/app/demo.jar
 ```
 
 Os compradores são simulados e não passam pela Fila: a própria página assina os tokens deles, e o Inventário no perfil `demo` confia só nela.

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Roda a venda simulada com cada conjunto de defesas e grava uma linha por rodada em simulation/build/results.csv.
 #
-#   ./gradlew bootJar
+#   ./gradlew unpack
 #   ./simulation/run.sh            # 3 rodadas de cada situação
 #   ./simulation/run.sh 1 limit    # 1 rodada, só com todas as defesas (none, queue ou limit)
 #
@@ -61,10 +61,10 @@ start_services() {
     queue) env=(INVENTORY_PURCHASELIMIT=1000000) ;;
     limit) ;;
   esac
-  env "${env[@]}" "${java[@]}" -jar services/queue/build/libs/queue.jar --spring.profiles.active=dev \
+  env "${env[@]}" "${java[@]}" -jar services/queue/build/app/queue.jar --spring.profiles.active=dev \
     >"$output/queue.log" 2>&1 &
   pids+=($!)
-  env "${env[@]}" "${java[@]}" -jar services/inventory/build/libs/inventory.jar >"$output/inventory.log" 2>&1 &
+  env "${env[@]}" "${java[@]}" -jar services/inventory/build/app/inventory.jar >"$output/inventory.log" 2>&1 &
   pids+=($!)
   wait_for http://localhost:8085/.well-known/queue-keys.json
   wait_for http://localhost:8081/
@@ -86,7 +86,7 @@ sale() {
 
 "${compose[@]}" up -d --wait postgres redpanda redis elasticmq >/dev/null 2>&1
 # Mais de mil contas saem do mesmo endereço: só na preparação, o limite de cadastros é maior.
-IDENTITY_LIMITS_REGISTRATIONS_LIMIT=1000000 "${java[@]}" -jar services/principal/build/libs/principal.jar \
+IDENTITY_LIMITS_REGISTRATIONS_LIMIT=1000000 "${java[@]}" -jar services/principal/build/app/principal.jar \
   --spring.profiles.active=dev >"$output/principal.log" 2>&1 &
 principal=$!
 wait_for http://localhost:8080/v3/api-docs
