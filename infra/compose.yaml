@@ -2,6 +2,7 @@
 # Cada serviço de infraestrutura entra aqui no PR em que passa a ser usado.
 #
 #   docker compose -f infra/compose.yaml up -d
+#   docker compose -f infra/compose.yaml --profile observability up -d   # com o Grafana
 #   docker compose -f infra/compose.yaml down        # para (mantém os dados)
 #   docker compose -f infra/compose.yaml down -v     # para e apaga os dados
 
@@ -80,6 +81,20 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  observability:
+    # Rastros, métricas e registros numa imagem só (ADR 15): Collector, Tempo, Prometheus, Loki e Grafana. É feita para
+    # desenvolvimento, não para produção. Só sobe com o perfil:
+    #   docker compose -f infra/compose.yaml --profile observability up -d
+    image: grafana/otel-lgtm:0.44.0
+    profiles: [observability]
+    ports:
+      # A tela do Grafana. Entra sem senha: a porta fica presa ao 127.0.0.1.
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+      # Os serviços enviam os dados para cá (OTLP por HTTP).
+      - "127.0.0.1:${OTLP_PORT:-4318}:4318"
+    # Sem volume: apagar o container apaga os dados.
+    mem_limit: 1g
 
 volumes:
   postgres-data:

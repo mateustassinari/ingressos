@@ -46,6 +46,9 @@ class SecurityConfig {
                         // O PSP não faz login: a assinatura do webhook diz que é ele.
                         .requestMatchers(HttpMethod.POST, "/payments/psp/webhook").permitAll()
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
+                        // Só "no ar" e "pronto", para o balanceador. O resto do Actuator fica fechado.
+                        .requestMatchers(HttpMethod.GET, "/actuator/health/liveness", "/actuator/health/readiness")
+                        .permitAll()
                         .requestMatchers("/error").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(server -> server.jwt(withDefaults()).authenticationEntryPoint(loginRequired))
