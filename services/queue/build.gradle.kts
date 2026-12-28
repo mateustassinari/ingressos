@@ -21,6 +21,8 @@ dependencies {
     // Para de perguntar ao fornecedor da verificação humana quando ele cai (ADR 7).
     implementation(libs.resilience4j.circuitbreaker)
     runtimeOnly(libs.postgresql)
+    // Rastros, métricas e o aviso de pronto (ADR 15).
+    implementation(project(":libs:telemetry"))
 
     integrationTestImplementation(project(":libs:testing"))
     integrationTestImplementation(libs.spring.boot.starter.webmvc.test)

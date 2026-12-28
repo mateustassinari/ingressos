@@ -33,5 +33,6 @@ include(
     "libs:outbox",
     "libs:rate-limit",
     "libs:shared",
+    "libs:telemetry",
     "libs:testing",
 )

@@ -1,4 +1,4 @@
-package br.com.ingressos.principal.config;
+package br.com.ingressos.telemetry;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -8,9 +8,9 @@ import org.springframework.http.server.observation.ServerRequestObservationConte
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
-class TelemetryConfigTest {
+class TelemetryAutoConfigurationTest {
 
-    private final TelemetryConfig config = new TelemetryConfig();
+    private final TelemetryAutoConfiguration.WebConfiguration config = new TelemetryAutoConfiguration.WebConfiguration();
 
     @Test
     void healthChecksAreLeftOut() {

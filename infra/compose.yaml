@@ -93,8 +93,8 @@ services:
       - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
       # Os serviços enviam os dados para cá (OTLP por HTTP).
       - "127.0.0.1:${OTLP_PORT:-4318}:4318"
-    # Sem volume: apagar o container apaga os dados.
-    mem_limit: 1g
+    # Sem volume: apagar o container apaga os dados. Parada, usa 0,5 GB; depois de 200 mil pedidos, chegou a 0,9 GB.
+    mem_limit: 1536m
 
 volumes:
   postgres-data:

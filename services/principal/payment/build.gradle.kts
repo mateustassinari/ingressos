@@ -12,6 +12,8 @@ dependencies {
     implementation(project(":services:principal:checkout"))
     // Webhooks já processados (ProcessedEvents) e o outbox do principal.
     implementation(project(":libs:outbox"))
+    // Clientes HTTP que aparecem no rastro (ADR 15).
+    implementation(project(":libs:telemetry"))
 
     // Circuit breaker nas chamadas ao PSP (ADR 10).
     implementation(libs.resilience4j.circuitbreaker)

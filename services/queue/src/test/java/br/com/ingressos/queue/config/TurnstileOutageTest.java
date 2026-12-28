@@ -5,7 +5,9 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
 import br.com.ingressos.queue.application.HumanVerification;
 import br.com.ingressos.queue.application.HumanVerificationUnavailableException;
+import br.com.ingressos.telemetry.TracedHttp;
 import com.sun.net.httpserver.HttpServer;
+import io.micrometer.observation.ObservationRegistry;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -139,7 +141,8 @@ class TurnstileOutageTest {
         return VerificationConfig.turnstile(new TurnstileProperties(
                 URI.create("http://localhost:" + cloudflare.getAddress().getPort() + "/siteverify"), "segredo",
                 Set.of("ingressos.example"), timeout,
-                new TurnstileProperties.Breaker(Duration.ofSeconds(10), 5, 50, Duration.ofSeconds(10))), clock);
+                new TurnstileProperties.Breaker(Duration.ofSeconds(10), 5, 50, Duration.ofSeconds(10))),
+                new TracedHttp(ObservationRegistry.NOOP), clock);
     }
 
     private static void await(CountDownLatch latch) {

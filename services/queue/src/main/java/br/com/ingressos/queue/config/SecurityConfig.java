@@ -70,6 +70,9 @@ class SecurityConfig {
                 .authorizeHttpRequests(routes -> routes
                         .requestMatchers(HttpMethod.GET, "/event-days/*/waiting-room", "/.well-known/queue-keys.json")
                         .permitAll()
+                        // Só "no ar" e "pronto", para o balanceador. O resto do Actuator fica fechado.
+                        .requestMatchers(HttpMethod.GET, "/actuator/health/liveness", "/actuator/health/readiness")
+                        .permitAll()
                         .requestMatchers("/error").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(server -> server.jwt(withDefaults()).authenticationEntryPoint(loginRequired))
