@@ -2,8 +2,8 @@
 # 1 s depois disso. Os compradores são simulados e não passam pela Fila: quem assina os tokens deles é a página.
 # Neste perfil, os tokens da Fila não valem. Junta-se aos outros perfis:
 #
-#   java -jar services/inventory/build/libs/inventory.jar --spring.profiles.active=demo
-#   java -jar services/inventory/build/libs/inventory.jar --spring.profiles.active=naive,demo
+#   java -jar services/inventory/build/app/inventory.jar --spring.profiles.active=demo
+#   java -jar services/inventory/build/app/inventory.jar --spring.profiles.active=naive,demo
 
 inventory:
   queue:
