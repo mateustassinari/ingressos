@@ -12,6 +12,18 @@ Abre a venda de um show grande e milhares de pessoas entram ao mesmo tempo. O si
 
 O mesmo padrão aparece em agendas de serviços públicos, em vagas de matrícula e em promoções relâmpago no varejo: um recurso escasso, liberado de uma vez para muita gente, com robôs competindo com pessoas. A venda de ingressos foi escolhida porque junta esse pico com pagamento e reembolso, que é onde a consistência fica mais difícil.
 
+## Robôs contra pessoas
+
+Numa venda simulada de 500 ingressos, com 1.000 pessoas e 50 contas de robô, a parte do estoque que os robôs levaram:
+
+| Defesas | 10% dos robôs passam pela verificação humana | 30% passam | Todos passam |
+| --- | --- | --- | --- |
+| Nenhuma | — | — | 100% |
+| Só a fila | 95% a 100% | 100% | 100% |
+| Fila e limite de 6 por conta | **6%** | **18%** | **59% a 60%** |
+
+O limite troca a corrida de velocidade por uma de CPFs: com 200 contas em vez de 50, e 30% passando, os robôs levaram 71%. O método, as suposições e como repetir estão em [`simulation/`](simulation/README.md).
+
 ## Serviços
 
 | Serviço | Porta | O que faz |
@@ -145,4 +157,5 @@ Abra [`localhost:8084`](http://localhost:8084). No WSL, o navegador do Windows s
 - [Plano de domínio](docs/domain-design.md): resultado da modelagem DDD (linguagem, contextos, agregados, fluxos e trade-offs).
 - [`docs/domain/`](docs/domain/): glossário, mapa de contextos e eventos (em construção).
 - [`docs/adr/`](docs/adr/): decisões de arquitetura.
+- [`simulation/`](simulation/README.md): a venda simulada com robôs.
 - [`AGENTS.md`](AGENTS.md): instruções para agentes de código (como rodar, onde fica cada coisa, o que é proibido).

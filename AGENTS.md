@@ -29,6 +29,7 @@ services/
 libs/                 architecture (regras), outbox, rate-limit, shared (Money), testing (containers e contratos)
 build-logic/          plugins de convenção do Gradle
 infra/compose.yaml    Postgres, Redpanda, ElasticMQ e Redis para rodar na máquina
+simulation/           venda simulada com robôs, no k6; fora do build e do CI
 docs/adr/             decisões de arquitetura
 ```
 
@@ -75,5 +76,6 @@ services/principal/payment/**
 services/notification/**
 services/fake-psp/**
 infra/**
+simulation/**
 services/principal/src/**
 ```
