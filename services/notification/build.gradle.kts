@@ -20,6 +20,8 @@ dependencies {
     implementation(libs.aws.sdk.sqs)
     implementation(libs.flyway.database.postgresql)
     runtimeOnly(libs.postgresql)
+    // Rastros, métricas e o aviso de pronto (ADR 15).
+    implementation(project(":libs:telemetry"))
 
     integrationTestImplementation(project(":libs:testing"))
 }

@@ -140,16 +140,18 @@ HUMAN_VERIFICATION_PROVIDER=turnstile TURNSTILE_HOSTNAMES=example.com TURNSTILE_
 
 ### Rastros e métricas
 
-Para ver no Grafana o que o principal está fazendo ([ADR 15](docs/adr/0015-observabilidade-opentelemetry.md)), suba a infraestrutura com o perfil `observability` e ligue o envio:
+Para ver no Grafana por onde cada pedido passou ([ADR 15](docs/adr/0015-observabilidade-opentelemetry.md)), suba a infraestrutura com o perfil `observability` e ligue o envio nos serviços:
 
 ```bash
-docker compose -f infra/compose.yaml --profile observability up -d   # a imagem ocupa 3,8 GB em disco e cerca de 0,5 GB de memória
-TELEMETRY_ENABLED=true java -jar services/principal/build/app/principal.jar --spring.profiles.active=dev
+docker compose -f infra/compose.yaml --profile observability up -d   # 3,8 GB em disco; de 0,5 a 1 GB de memória
+export TELEMETRY_ENABLED=true                                        # em cada terminal, antes do java -jar
 ```
 
-A tela fica em `localhost:3000`, sem senha. Em **Explore**, escolha **Tempo** para os rastros e **Prometheus** para as métricas. Os outros serviços ainda não enviam dados.
+A tela fica em `localhost:3000`, sem senha. Em **Explore**, escolha **Tempo** para os rastros e **Prometheus** para as métricas. Um `POST /orders`, por exemplo, mostra o principal, o Inventário e a chamada ao PSP numa linha do tempo só.
 
-O principal diz se está pronto para receber gente em `/actuator/health/readiness`: 503 enquanto liga e se aquece, 200 depois.
+Enviam dados o principal, a Fila, o Inventário e a Notificação. O PSP falso e a página de demonstração, não: fazem o papel de quem está de fora, e o número do rastro nunca é enviado a uma empresa de fora.
+
+O principal, a Fila e o Inventário dizem se estão prontos para receber gente em `/actuator/health/readiness`: 503 enquanto ligam, 200 depois. O principal só fica pronto depois de se aquecer.
 
 ### Página de demonstração
 

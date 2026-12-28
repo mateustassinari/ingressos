@@ -7,6 +7,7 @@ import br.com.ingressos.queue.application.HumanVerificationUnavailableException;
 import br.com.ingressos.queue.application.HumanVerifier;
 import br.com.ingressos.queue.application.QueuePositions;
 import br.com.ingressos.queue.application.VerificationSettings;
+import br.com.ingressos.telemetry.TracedHttp;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig.SlidingWindowType;
@@ -20,8 +21,8 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
 import org.springframework.core.task.SimpleAsyncTaskExecutor;
+import org.springframework.core.task.support.ContextPropagatingTaskDecorator;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
-import org.springframework.web.client.RestClient;
 
 /** Quem faz a verificação humana e com que prazos (ADR 7). */
 @Configuration(proxyBeanMethods = false)
@@ -37,20 +38,20 @@ class VerificationConfig {
     /** Sem fornecedor, ou com o falso fora do perfil dev, o serviço não sobe: a sala ficaria aberta a robôs. */
     @Bean
     HumanVerification humanVerification(@Value("${queue.human-verification.provider}") String provider,
-            TurnstileProperties turnstile, Clock clock, Environment environment) {
+            TurnstileProperties turnstile, TracedHttp http, Clock clock, Environment environment) {
         boolean local = environment.acceptsProfiles(Profiles.of("dev"));
         if (provider.equals("fake") && local) {
             return new FakeHumanVerification();
         }
         if (provider.equals("turnstile")) {
             turnstile.validate(local);
-            return turnstile(turnstile, clock);
+            return turnstile(turnstile, http, clock);
         }
         throw new IllegalArgumentException("Fornecedor da verificação humana inválido: '" + provider
                 + "'. Defina HUMAN_VERIFICATION_PROVIDER (na máquina local, use o perfil dev)");
     }
 
-    static TurnstileHumanVerification turnstile(TurnstileProperties properties, Clock clock) {
+    static TurnstileHumanVerification turnstile(TurnstileProperties properties, TracedHttp http, Clock clock) {
         // HTTP/1.1: no HTTP/2, todas dividiriam uma conexão, que tem teto de pedidos simultâneos.
         var requests = new JdkClientHttpRequestFactory(HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1)
                 .connectTimeout(properties.timeout()).build());
@@ -66,7 +67,7 @@ class VerificationConfig {
                 .clock(clock)
                 .build());
         return new TurnstileHumanVerification(
-                RestClient.builder().baseUrl(properties.url().toString()).requestFactory(requests).build(),
+                http.toOutsider().baseUrl(properties.url().toString()).requestFactory(requests).build(),
                 properties.secretKey(), properties.hostnames(), breaker);
     }
 
@@ -75,6 +76,8 @@ class VerificationConfig {
     SimpleAsyncTaskExecutor verificationExecutor() {
         var executor = new SimpleAsyncTaskExecutor("verification-");
         executor.setVirtualThreads(true);
+        // A verificação aparece no rastro de quem entrou na fila.
+        executor.setTaskDecorator(new ContextPropagatingTaskDecorator());
         executor.setTaskTerminationTimeout(5_000);
         return executor;
     }

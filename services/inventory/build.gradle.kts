@@ -19,6 +19,8 @@ dependencies {
     implementation(libs.spring.boot.starter.kafka)
     implementation(libs.flyway.database.postgresql)
     runtimeOnly(libs.postgresql)
+    // Rastros, métricas e o aviso de pronto (ADR 15).
+    implementation(project(":libs:telemetry"))
 
     integrationTestImplementation(project(":libs:testing"))
     integrationTestImplementation(libs.spring.boot.starter.webmvc.test)

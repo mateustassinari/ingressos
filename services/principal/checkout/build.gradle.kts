@@ -9,6 +9,8 @@ dependencies {
     api(project(":libs:shared"))
     // OrderPaid e RefundIssued saem pelo outbox do principal (ADR 12).
     implementation(project(":libs:outbox"))
+    // Clientes HTTP que aparecem no rastro (ADR 15).
+    implementation(project(":libs:telemetry"))
 
     implementation(libs.spring.boot.starter.webmvc)
     implementation(libs.spring.boot.starter.validation)

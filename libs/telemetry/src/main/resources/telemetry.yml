@@ -1,0 +1,33 @@
+# Rastros e métricas de todo serviço (ADR 15). Cada um importa este arquivo e só acrescenta o que for dele.
+# O envio nasce desligado: sem o Grafana no ar, cada tentativa seria um erro no registro.
+management:
+  health:
+    defaults:
+      # /actuator/health só diz se o serviço está no ar e pronto. Sem consultar o banco a cada pergunta: um Redis fora
+      # do ar não pode tirar todos os serviços do balanceador, porque eles seguem atendendo sem ele.
+      enabled: false
+  opentelemetry:
+    otlp:
+      endpoint: ${OTLP_ENDPOINT:http://localhost:4318}
+    resource-attributes:
+      service.namespace: ingressos
+  tracing:
+    export:
+      enabled: ${TELEMETRY_ENABLED:false}
+    sampling:
+      # Todos os pedidos. Com muito tráfego, guardar uma parte: o custo cresce com cada rastro.
+      probability: ${TRACING_SAMPLING:1.0}
+  otlp:
+    metrics:
+      export:
+        enabled: ${TELEMETRY_ENABLED:false}
+        url: ${OTLP_ENDPOINT:http://localhost:4318}/v1/metrics
+        step: PT10S
+        base-time-unit: seconds
+  observations:
+    # Nomes do padrão OpenTelemetry (http.server.request.duration), que qualquer ferramenta conhece.
+    conventions: opentelemetry
+    enable:
+      # Barulho: um rastro por rodada de cada tarefa agendada e uma etapa por filtro de segurança.
+      tasks.scheduled: false
+      spring.security: false

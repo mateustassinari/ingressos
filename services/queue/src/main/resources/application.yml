@@ -7,6 +7,9 @@ server:
 spring:
   application:
     name: queue
+  config:
+    # Rastros, métricas e o aviso de pronto (libs/telemetry).
+    import: classpath:telemetry.yml
   threads:
     virtual:
       enabled: true

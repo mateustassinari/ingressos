@@ -18,10 +18,8 @@ dependencies {
     implementation(project(":libs:outbox"))
     implementation(project(":libs:rate-limit"))
     implementation(libs.spring.boot.starter.kafka)
-    // Diz se o serviço está no ar e pronto para receber gente (/actuator/health).
-    implementation(libs.spring.boot.starter.actuator)
-    // Rastros e métricas em OpenTelemetry (ADR 15).
-    implementation(libs.spring.boot.starter.opentelemetry)
+    // Rastros, métricas e o aviso de pronto (ADR 15).
+    implementation(project(":libs:telemetry"))
     // Documentação interativa da API em /swagger-ui.html, gerada a partir dos controllers.
     implementation(libs.springdoc.openapi.webmvc.ui)
     runtimeOnly(libs.postgresql)
