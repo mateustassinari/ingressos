@@ -7,6 +7,7 @@ import br.com.ingressos.queue.domain.EventDayId;
 import br.com.ingressos.queue.domain.PositionId;
 import br.com.ingressos.queue.domain.PositionStatus;
 import br.com.ingressos.queue.domain.QueuePosition;
+import br.com.ingressos.telemetry.CommittedMetrics;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.Optional;
@@ -17,9 +18,14 @@ import org.springframework.stereotype.Repository;
 class JdbcQueuePositions implements QueuePositions {
 
     private final JdbcClient jdbc;
+    private final CommittedMetrics.Count refused;
+    private final CommittedMetrics.Count timeOver;
 
-    JdbcQueuePositions(JdbcClient jdbc) {
+    JdbcQueuePositions(JdbcClient jdbc, CommittedMetrics metrics) {
         this.jdbc = jdbc;
+        // Estas duas saídas da fila não têm evento: ninguém fora da Fila precisa saber delas.
+        this.refused = metrics.count("ingressos.queue.drops", "reason", DropReason.NOT_HUMAN.name());
+        this.timeOver = metrics.count("ingressos.queue.drops", "reason", DropReason.TIME_OVER.name());
     }
 
     /** O índice único decide: de dois pedidos simultâneos da mesma conta, só um ganha o lugar. */
@@ -40,7 +46,7 @@ class JdbcQueuePositions implements QueuePositions {
 
     @Override
     public void closeTimeOver(EventDayId eventDayId, AccountId accountId, Instant now) {
-        jdbc.sql("""
+        int closed = jdbc.sql("""
                 UPDATE queue_position SET status = 'DROPPED', drop_reason = :reason
                 WHERE event_day_id = :eventDay AND account_id = :account
                   AND status = 'ADMITTED' AND admitted_until <= :now
@@ -50,6 +56,9 @@ class JdbcQueuePositions implements QueuePositions {
                 .param("reason", DropReason.TIME_OVER.name())
                 .param("now", Timestamp.from(now))
                 .update();
+        if (closed > 0) {
+            timeOver.add(closed);
+        }
     }
 
     @Override
@@ -95,7 +104,7 @@ class JdbcQueuePositions implements QueuePositions {
 
     @Override
     public void finishVerification(PositionId id, Instant startedAt, boolean human) {
-        jdbc.sql("""
+        int finished = jdbc.sql("""
                 UPDATE queue_position SET status = :status, drop_reason = :dropReason, verifying_since = NULL
                 WHERE id = :id AND status = 'PENDING' AND verifying_since = :startedAt
                 """)
@@ -104,6 +113,9 @@ class JdbcQueuePositions implements QueuePositions {
                 .param("dropReason", human ? null : DropReason.NOT_HUMAN.name())
                 .param("startedAt", Timestamp.from(startedAt))
                 .update();
+        if (!human && finished == 1) {
+            refused.add();
+        }
     }
 
     @Override

@@ -77,6 +77,10 @@ class OrderEntity {
         return version;
     }
 
+    OrderStatus status() {
+        return status;
+    }
+
     void copyFrom(Order order) {
         this.status = order.status();
         this.step = order.step();

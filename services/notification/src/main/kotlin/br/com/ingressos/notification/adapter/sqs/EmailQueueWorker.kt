@@ -2,6 +2,7 @@ package br.com.ingressos.notification.adapter.sqs
 
 import br.com.ingressos.notification.application.EmailDelivery
 import br.com.ingressos.notification.config.EmailQueueProperties
+import br.com.ingressos.telemetry.CommittedMetrics
 import br.com.ingressos.telemetry.StoredTrace
 import br.com.ingressos.telemetry.TraceTags
 import io.micrometer.observation.Observation
@@ -32,11 +33,14 @@ class EmailQueueWorker(
     private val delivery: EmailDelivery,
     private val json: JsonMapper,
     private val observations: ObservationRegistry,
+    metrics: CommittedMetrics,
     properties: EmailQueueProperties,
 ) : SmartLifecycle {
 
     private val waitTime = properties.worker.waitTime
     private val retryBaseDelay = properties.worker.retryBaseDelay
+    private val sent = metrics.count("ingressos.emails", "result", "SENT")
+    private val failed = metrics.count("ingressos.emails", "result", "FAILED")
 
     @Volatile
     private var running = false
@@ -88,6 +92,7 @@ class EmailQueueWorker(
             deliver(message)
             sqs.deleteMessage { it.queueUrl(queue.value).receiptHandle(message.receiptHandle()) }
         } catch (e: Exception) {
+            failed.add()
             val attempt = message.attributes()[MessageSystemAttributeName.APPROXIMATE_RECEIVE_COUNT]
                 ?.toIntOrNull() ?: 1
             val delay = retryDelay(retryBaseDelay, attempt)
@@ -105,7 +110,9 @@ class EmailQueueWorker(
         Observation.createNotStarted("email.delivery", observations).observe {
             val task = json.readValue(message.body(), EmailTaskMessage::class.java).toTask()
             TraceTags.order(task.orderId)
-            delivery.deliver(task)
+            if (delivery.deliver(task)) {
+                sent.add()
+            }
         }
     }
 
