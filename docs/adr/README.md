@@ -19,3 +19,4 @@ Cada decisão importante fica registrada num ADR (*Architecture Decision Record*
 | 13 | [ElasticMQ como SQS local](0013-elasticmq-sqs-local.md) | Aceita | 14/12/2026 |
 | 14 | [Token da fila assinado com par de chaves](0014-token-da-fila-assinado.md) | Aceita | 21/12/2026 |
 | 15 | [OpenTelemetry nos serviços, com o Grafana numa imagem só na máquina](0015-observabilidade-opentelemetry.md) | Aceita | 28/12/2026 |
+| 16 | [Metas de serviço, com alerta pela velocidade do gasto da margem](0016-metas-de-servico.md) | Aceita | 29/12/2026 |

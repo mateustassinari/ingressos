@@ -46,6 +46,13 @@ spring:
     problemdetails:
       enabled: true
 
+management:
+  metrics:
+    distribution:
+      slo:
+        # Tempo de resposta em faixas. A meta da reserva (ADR 16) é a de 500 ms: mudar uma exige mudar a outra.
+        "[http.server.request.duration]": 50ms, 100ms, 250ms, 500ms, 1s, 3s
+
 inventory:
   # Ingressos por conta em cada sessão, somando reservados e comprados.
   purchase-limit: 6

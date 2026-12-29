@@ -1,0 +1,254 @@
+# Alertas das metas (ADR 16), lidos por este arquivo; na tela do Grafana, só dá para ver.
+#
+# Cada expressão divide a parte que falhou pela margem da meta: 1 gasta a margem em 30 dias, e 14,4 gasta 2% dela numa
+# hora. O período longo mostra que o problema é de verdade; o curto faz o alerta apagar quando ele acaba. Com menos de 10
+# casos ou de 3 falhas no período longo, não há alerta. Sem dados não é alerta: fora de uma venda, ninguém entra na fila.
+#
+# Na compra, o alerta também fica aceso enquanto houver um pedido atrasado sem resultado: com o PSP fora do ar, a fila
+# para de chamar, não há pedidos novos, e o período curto ficaria vazio com o problema ainda ali.
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: metas
+    folder: Ingressos
+    interval: 10s
+    rules:
+      - uid: goal-queue-fast
+        title: "Entradas na fila com erro (urgente)"
+        condition: firing
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: critical
+          goal: queue
+        annotations:
+          summary: "Fila: a meta é 99,9% das entradas sem erro nosso, e a margem acaba 14,4 vezes mais rápido que o previsto, ou mais."
+          description: "A Fila está respondendo erro a quem tenta entrar. Comece pelos registros da Fila e pelo Postgres."
+          __dashboardUid__: ingressos-goals
+          __panelId__: "4"
+        data:
+          - refId: burn
+            relativeTimeRange: {from: 3600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: burn
+              instant: true
+              expr: |-
+                (sum(increase(http_server_request_duration_seconds_count{http_request_method="POST",http_route="/event-days/{id}/queue-position",http_response_status_code=~"5.."}[1h])) or vector(0)) / sum(increase(http_server_request_duration_seconds_count{http_request_method="POST",http_route="/event-days/{id}/queue-position",http_response_status_code=~"2..|409|422|5.."}[1h])) / 0.001 > 14.4
+                  and (sum(increase(http_server_request_duration_seconds_count{http_request_method="POST",http_route="/event-days/{id}/queue-position",http_response_status_code=~"5.."}[5m])) or vector(0)) / sum(increase(http_server_request_duration_seconds_count{http_request_method="POST",http_route="/event-days/{id}/queue-position",http_response_status_code=~"2..|409|422|5.."}[5m])) / 0.001 > 14.4
+                  and sum(increase(http_server_request_duration_seconds_count{http_request_method="POST",http_route="/event-days/{id}/queue-position",http_response_status_code=~"2..|409|422|5.."}[1h])) >= 10
+                  and round((sum(increase(http_server_request_duration_seconds_count{http_request_method="POST",http_route="/event-days/{id}/queue-position",http_response_status_code=~"5.."}[1h])) or vector(0))) >= 3
+          - refId: firing
+            datasourceUid: __expr__
+            model:
+              refId: firing
+              type: threshold
+              expression: burn
+              conditions:
+                - evaluator: {type: gt, params: [0]}
+      - uid: goal-queue-slow
+        title: "Entradas na fila com erro (atenção)"
+        condition: firing
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+          goal: queue
+        annotations:
+          summary: "Fila: a meta é 99,9% das entradas sem erro nosso, e a margem acaba 6 vezes mais rápido que o previsto, ou mais."
+          description: "A Fila está respondendo erro a quem tenta entrar. Comece pelos registros da Fila e pelo Postgres."
+          __dashboardUid__: ingressos-goals
+          __panelId__: "4"
+        data:
+          - refId: burn
+            relativeTimeRange: {from: 21600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: burn
+              instant: true
+              expr: |-
+                (sum(increase(http_server_request_duration_seconds_count{http_request_method="POST",http_route="/event-days/{id}/queue-position",http_response_status_code=~"5.."}[6h])) or vector(0)) / sum(increase(http_server_request_duration_seconds_count{http_request_method="POST",http_route="/event-days/{id}/queue-position",http_response_status_code=~"2..|409|422|5.."}[6h])) / 0.001 > 6
+                  and (sum(increase(http_server_request_duration_seconds_count{http_request_method="POST",http_route="/event-days/{id}/queue-position",http_response_status_code=~"5.."}[30m])) or vector(0)) / sum(increase(http_server_request_duration_seconds_count{http_request_method="POST",http_route="/event-days/{id}/queue-position",http_response_status_code=~"2..|409|422|5.."}[30m])) / 0.001 > 6
+                  and sum(increase(http_server_request_duration_seconds_count{http_request_method="POST",http_route="/event-days/{id}/queue-position",http_response_status_code=~"2..|409|422|5.."}[6h])) >= 10
+                  and round((sum(increase(http_server_request_duration_seconds_count{http_request_method="POST",http_route="/event-days/{id}/queue-position",http_response_status_code=~"5.."}[6h])) or vector(0))) >= 3
+          - refId: firing
+            datasourceUid: __expr__
+            model:
+              refId: firing
+              type: threshold
+              expression: burn
+              conditions:
+                - evaluator: {type: gt, params: [0]}
+      - uid: goal-hold-fast
+        title: "Reservas lentas ou com erro (urgente)"
+        condition: firing
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: critical
+          goal: hold
+        annotations:
+          summary: "Reserva: a meta é 99% das reservas respondidas em até 500 ms, e a margem acaba 14,4 vezes mais rápido que o previsto, ou mais."
+          description: "As reservas demoram mais de 500 ms ou falham. Comece pelos rastros de POST holds e pelo Postgres do Inventário."
+          __dashboardUid__: ingressos-goals
+          __panelId__: "8"
+        data:
+          - refId: burn
+            relativeTimeRange: {from: 3600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: burn
+              instant: true
+              expr: |-
+                (sum(increase(http_server_request_duration_seconds_count{http_request_method="POST",http_route="/event-days/{eventDayId}/holds",http_response_status_code=~"2..|409|422|5.."}[1h])) - (sum(increase(http_server_request_duration_seconds_bucket{http_request_method="POST",http_route="/event-days/{eventDayId}/holds",http_response_status_code=~"2..|409|422",le="0.5"}[1h])) or vector(0))) / sum(increase(http_server_request_duration_seconds_count{http_request_method="POST",http_route="/event-days/{eventDayId}/holds",http_response_status_code=~"2..|409|422|5.."}[1h])) / 0.01 > 14.4
+                  and (sum(increase(http_server_request_duration_seconds_count{http_request_method="POST",http_route="/event-days/{eventDayId}/holds",http_response_status_code=~"2..|409|422|5.."}[5m])) - (sum(increase(http_server_request_duration_seconds_bucket{http_request_method="POST",http_route="/event-days/{eventDayId}/holds",http_response_status_code=~"2..|409|422",le="0.5"}[5m])) or vector(0))) / sum(increase(http_server_request_duration_seconds_count{http_request_method="POST",http_route="/event-days/{eventDayId}/holds",http_response_status_code=~"2..|409|422|5.."}[5m])) / 0.01 > 14.4
+                  and sum(increase(http_server_request_duration_seconds_count{http_request_method="POST",http_route="/event-days/{eventDayId}/holds",http_response_status_code=~"2..|409|422|5.."}[1h])) >= 10
+                  and round((sum(increase(http_server_request_duration_seconds_count{http_request_method="POST",http_route="/event-days/{eventDayId}/holds",http_response_status_code=~"2..|409|422|5.."}[1h])) - (sum(increase(http_server_request_duration_seconds_bucket{http_request_method="POST",http_route="/event-days/{eventDayId}/holds",http_response_status_code=~"2..|409|422",le="0.5"}[1h])) or vector(0)))) >= 3
+          - refId: firing
+            datasourceUid: __expr__
+            model:
+              refId: firing
+              type: threshold
+              expression: burn
+              conditions:
+                - evaluator: {type: gt, params: [0]}
+      - uid: goal-hold-slow
+        title: "Reservas lentas ou com erro (atenção)"
+        condition: firing
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+          goal: hold
+        annotations:
+          summary: "Reserva: a meta é 99% das reservas respondidas em até 500 ms, e a margem acaba 6 vezes mais rápido que o previsto, ou mais."
+          description: "As reservas demoram mais de 500 ms ou falham. Comece pelos rastros de POST holds e pelo Postgres do Inventário."
+          __dashboardUid__: ingressos-goals
+          __panelId__: "8"
+        data:
+          - refId: burn
+            relativeTimeRange: {from: 21600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: burn
+              instant: true
+              expr: |-
+                (sum(increase(http_server_request_duration_seconds_count{http_request_method="POST",http_route="/event-days/{eventDayId}/holds",http_response_status_code=~"2..|409|422|5.."}[6h])) - (sum(increase(http_server_request_duration_seconds_bucket{http_request_method="POST",http_route="/event-days/{eventDayId}/holds",http_response_status_code=~"2..|409|422",le="0.5"}[6h])) or vector(0))) / sum(increase(http_server_request_duration_seconds_count{http_request_method="POST",http_route="/event-days/{eventDayId}/holds",http_response_status_code=~"2..|409|422|5.."}[6h])) / 0.01 > 6
+                  and (sum(increase(http_server_request_duration_seconds_count{http_request_method="POST",http_route="/event-days/{eventDayId}/holds",http_response_status_code=~"2..|409|422|5.."}[30m])) - (sum(increase(http_server_request_duration_seconds_bucket{http_request_method="POST",http_route="/event-days/{eventDayId}/holds",http_response_status_code=~"2..|409|422",le="0.5"}[30m])) or vector(0))) / sum(increase(http_server_request_duration_seconds_count{http_request_method="POST",http_route="/event-days/{eventDayId}/holds",http_response_status_code=~"2..|409|422|5.."}[30m])) / 0.01 > 6
+                  and sum(increase(http_server_request_duration_seconds_count{http_request_method="POST",http_route="/event-days/{eventDayId}/holds",http_response_status_code=~"2..|409|422|5.."}[6h])) >= 10
+                  and round((sum(increase(http_server_request_duration_seconds_count{http_request_method="POST",http_route="/event-days/{eventDayId}/holds",http_response_status_code=~"2..|409|422|5.."}[6h])) - (sum(increase(http_server_request_duration_seconds_bucket{http_request_method="POST",http_route="/event-days/{eventDayId}/holds",http_response_status_code=~"2..|409|422",le="0.5"}[6h])) or vector(0)))) >= 3
+          - refId: firing
+            datasourceUid: __expr__
+            model:
+              refId: firing
+              type: threshold
+              expression: burn
+              conditions:
+                - evaluator: {type: gt, params: [0]}
+      - uid: goal-order-fast
+        title: "Pedidos sem resultado (urgente)"
+        condition: firing
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: critical
+          goal: order
+        annotations:
+          summary: "Compra: a meta é 99,5% dos pedidos com resultado em até 1 minuto, e a margem acaba 14,4 vezes mais rápido que o previsto, ou mais."
+          description: "Pedidos passam de 1 minuto sem dizer se foram pagos. Comece pelo PSP: o painel Venda ao vivo mostra a resposta dele."
+          __dashboardUid__: ingressos-goals
+          __panelId__: "12"
+        data:
+          - refId: burn
+            relativeTimeRange: {from: 3600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: burn
+              instant: true
+              expr: |-
+                sum(increase(ingressos_orders_goal_total{result="LATE"}[1h])) / sum(increase(ingressos_orders_goal_total[1h])) / 0.005 > 14.4
+                  and (sum(increase(ingressos_orders_goal_total{result="LATE"}[5m])) / sum(increase(ingressos_orders_goal_total[5m])) / 0.005 > 14.4
+                    or max(last_over_time(ingressos_orders_open{state="LATE"}[30s])) > 0)
+                  and sum(increase(ingressos_orders_goal_total[1h])) >= 10
+                  and round(sum(increase(ingressos_orders_goal_total{result="LATE"}[1h]))) >= 3
+          - refId: firing
+            datasourceUid: __expr__
+            model:
+              refId: firing
+              type: threshold
+              expression: burn
+              conditions:
+                - evaluator: {type: gt, params: [0]}
+      - uid: goal-order-slow
+        title: "Pedidos sem resultado (atenção)"
+        condition: firing
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+          goal: order
+        annotations:
+          summary: "Compra: a meta é 99,5% dos pedidos com resultado em até 1 minuto, e a margem acaba 6 vezes mais rápido que o previsto, ou mais."
+          description: "Pedidos passam de 1 minuto sem dizer se foram pagos. Comece pelo PSP: o painel Venda ao vivo mostra a resposta dele."
+          __dashboardUid__: ingressos-goals
+          __panelId__: "12"
+        data:
+          - refId: burn
+            relativeTimeRange: {from: 21600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: burn
+              instant: true
+              expr: |-
+                sum(increase(ingressos_orders_goal_total{result="LATE"}[6h])) / sum(increase(ingressos_orders_goal_total[6h])) / 0.005 > 6
+                  and (sum(increase(ingressos_orders_goal_total{result="LATE"}[30m])) / sum(increase(ingressos_orders_goal_total[30m])) / 0.005 > 6
+                    or max(last_over_time(ingressos_orders_open{state="LATE"}[30s])) > 0)
+                  and sum(increase(ingressos_orders_goal_total[6h])) >= 10
+                  and round(sum(increase(ingressos_orders_goal_total{result="LATE"}[6h]))) >= 3
+          - refId: firing
+            datasourceUid: __expr__
+            model:
+              refId: firing
+              type: threshold
+              expression: burn
+              conditions:
+                - evaluator: {type: gt, params: [0]}
+      # Direto, sem conta de margem: a Fila para em segundos, poucos pedidos chegam a atrasar, e os alertas acima podem
+      # não perceber que a venda inteira parou.
+      - uid: psp-down
+        title: "Venda parada: PSP fora do ar"
+        condition: firing
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: critical
+          goal: order
+        annotations:
+          summary: "O PSP está fora do ar, e a Fila parou de chamar em todas as salas."
+          description: "Ninguém perde o lugar, e a Fila volta sozinha quando o PSP responder. Confira a situação com o PSP."
+          __dashboardUid__: ingressos-goals
+          __panelId__: "12"
+        data:
+          - refId: down
+            relativeTimeRange: {from: 60, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: down
+              instant: true
+              expr: max(last_over_time(ingressos_psp{state="DOWN"}[30s]))
+          - refId: firing
+            datasourceUid: __expr__
+            model:
+              refId: firing
+              type: threshold
+              expression: down
+              conditions:
+                - evaluator: {type: gt, params: [0]}
