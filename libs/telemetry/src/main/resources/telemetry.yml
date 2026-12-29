@@ -19,6 +19,8 @@ management:
       endpoint: ${OTLP_ENDPOINT:http://localhost:4318}
     resource-attributes:
       service.namespace: ingressos
+      # Duas instâncias do mesmo serviço são duas séries: com o mesmo nome, uma escreveria por cima da outra.
+      service.instance.id: ${random.uuid}
   logging:
     export:
       enabled: ${TELEMETRY_ENABLED:false}

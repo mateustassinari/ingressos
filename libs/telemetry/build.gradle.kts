@@ -11,6 +11,8 @@ dependencies {
     api(libs.spring.boot.starter.opentelemetry)
     // Diz se o serviço está no ar e pronto para receber gente (/actuator/health).
     api(libs.spring.boot.starter.actuator)
+    // Os números da venda só contam o que o banco confirmou.
+    implementation(libs.spring.tx)
     // Só os serviços com API têm servidor web; a Notificação não tem.
     compileOnly(libs.jakarta.servlet.api)
 

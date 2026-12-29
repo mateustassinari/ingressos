@@ -5,8 +5,14 @@ import br.com.ingressos.principal.checkout.application.OrderRepository;
 import br.com.ingressos.principal.checkout.domain.BuyerId;
 import br.com.ingressos.principal.checkout.domain.Order;
 import br.com.ingressos.principal.checkout.domain.OrderId;
+import br.com.ingressos.principal.checkout.domain.OrderStatus;
+import br.com.ingressos.telemetry.CommittedMetrics;
+import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Limit;
@@ -18,9 +24,18 @@ import org.springframework.stereotype.Repository;
 class JpaOrderRepository implements OrderRepository {
 
     private final OrderJpaRepository jpa;
+    private final Clock clock;
+    private final CommittedMetrics.Count created;
+    /** Do pedido criado até um fim claro para o comprador. */
+    private final Map<OrderStatus, CommittedMetrics.Durations> finished = new EnumMap<>(OrderStatus.class);
 
-    JpaOrderRepository(OrderJpaRepository jpa) {
+    JpaOrderRepository(OrderJpaRepository jpa, Clock clock, CommittedMetrics metrics) {
         this.jpa = jpa;
+        this.clock = clock;
+        this.created = metrics.count("ingressos.orders.created");
+        for (var end : List.of(OrderStatus.PAID, OrderStatus.NOT_PAID)) {
+            finished.put(end, metrics.durations("ingressos.orders.finished", "outcome", end.name()));
+        }
     }
 
     @Override
@@ -53,17 +68,23 @@ class JpaOrderRepository implements OrderRepository {
         Optional<OrderEntity> existing = jpa.findById(order.id().value());
         if (existing.isEmpty()) {
             jpa.saveAndFlush(new OrderEntity(order));
+            created.add();
             return;
         }
         OrderEntity entity = existing.get();
         if (entity.version() != order.version()) {
             throw new ConcurrentOrderUpdateException("Pedido " + order.id().value() + " mudou desde a leitura");
         }
+        OrderStatus before = entity.status();
         entity.copyFrom(order);
         try {
             jpa.saveAndFlush(entity);
         } catch (ObjectOptimisticLockingFailureException sameTime) {
             throw new ConcurrentOrderUpdateException("Pedido " + order.id().value() + " mudou ao mesmo tempo");
+        }
+        CommittedMetrics.Durations end = finished.get(order.status());
+        if (end != null && before != order.status()) {
+            end.record(Duration.between(order.createdAt(), Instant.now(clock)));
         }
     }
 }

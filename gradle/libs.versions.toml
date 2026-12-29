@@ -44,6 +44,7 @@ spring-boot-starter-kafka = { module = "org.springframework.boot:spring-boot-sta
 spring-kafka = { module = "org.springframework.kafka:spring-kafka" }
 spring-boot-starter-data-redis = { module = "org.springframework.boot:spring-boot-starter-data-redis" }
 spring-web = { module = "org.springframework:spring-web" }
+spring-tx = { module = "org.springframework:spring-tx" }
 spring-jdbc = { module = "org.springframework:spring-jdbc" }
 jakarta-servlet-api = { module = "jakarta.servlet:jakarta.servlet-api" }
 slf4j-api = { module = "org.slf4j:slf4j-api" }

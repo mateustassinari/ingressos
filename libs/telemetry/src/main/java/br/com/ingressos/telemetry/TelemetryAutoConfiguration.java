@@ -1,5 +1,6 @@
 package br.com.ingressos.telemetry;
 
+import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.observation.ObservationPredicate;
 import io.micrometer.observation.ObservationRegistry;
 import io.opentelemetry.api.OpenTelemetry;
@@ -19,6 +20,11 @@ public class TelemetryAutoConfiguration {
     @Bean
     TracedHttp tracedHttp(ObservationRegistry observations) {
         return new TracedHttp(observations);
+    }
+
+    @Bean
+    CommittedMetrics committedMetrics(MeterRegistry registry) {
+        return new CommittedMetrics(registry);
     }
 
     /** Todo exportador de rastros, inclusive um que alguém acrescente depois, passa pelo filtro. */

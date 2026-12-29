@@ -41,6 +41,7 @@ docs/adr/             decisões de arquitetura
 - **Idioma:** identificadores em inglês, inclusive nomes de testes; comentários, Javadoc e mensagens em português do Brasil. Nomes do domínio seguem a coluna "nome no código" do [glossário](docs/domain/glossario.md).
 - **Testes:** os rápidos ficam em `src/test`, sem Spring nem Docker. Os de integração ficam em `src/integrationTest`, terminam em `IT` e usam os containers de `libs/testing`.
 - **Chamadas HTTP:** todo cliente sai do `TracedHttp` (`libs/telemetry`), que separa serviço nosso de empresa de fora.
+- **Métricas da venda:** contar com o `CommittedMetrics` (`libs/telemetry`), que espera o banco confirmar, e nunca usar um id como etiqueta. O painel fica em `infra/grafana/dashboards`.
 - **Registros:** nunca escrever CPF, nome, e-mail, senha ou token; use o id. O filtro da `libs/telemetry` é a segunda proteção, e não pega nomes.
 - **Trabalho feito depois** (evento, mensagem na fila): guarda o rastro com o `StoredTrace` e o retoma na hora de fazer.
 - **Eventos entre serviços:** o JSON de cada evento tem um exemplo em `libs/testing/src/main/resources/contracts/`, conferido por quem publica e por quem consome.

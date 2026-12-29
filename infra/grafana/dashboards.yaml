@@ -1,0 +1,10 @@
+# Os painéis do projeto, lidos dos arquivos de infra/grafana/dashboards. Uma mudança feita na tela não volta para o
+# arquivo: exporte o painel em JSON e troque o arquivo.
+apiVersion: 1
+
+providers:
+  - name: ingressos
+    folder: Ingressos
+    type: file
+    options:
+      path: /otel-lgtm/ingressos-dashboards

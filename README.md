@@ -147,7 +147,7 @@ docker compose -f infra/compose.yaml --profile observability up -d   # 3,8 GB em
 export TELEMETRY_ENABLED=true                                        # em cada terminal, antes do java -jar
 ```
 
-A tela fica em `localhost:3000`, sem senha. Em **Explore**, escolha **Tempo** para os rastros, **Prometheus** para as métricas e **Loki** para os registros. Um `POST /orders`, por exemplo, mostra o principal, o Inventário e a chamada ao PSP numa linha do tempo só. O aviso de pagamento aprovado mostra o resto, até o e-mail, com um link para o pedido.
+A tela fica em `localhost:3000`, sem senha, e abre na **Venda ao vivo**: a fila, os assentos, as reservas, os pagamentos e os e-mails de todas as vendas abertas, a cada 10 segundos. Em **Explore**, escolha **Tempo** para os rastros, **Prometheus** para as métricas e **Loki** para os registros. Um `POST /orders`, por exemplo, mostra o principal, o Inventário e a chamada ao PSP numa linha do tempo só. O aviso de pagamento aprovado mostra o resto, até o e-mail, com um link para o pedido.
 
 Para achar tudo de um pedido ou de uma reserva, busque pelo id:
 
