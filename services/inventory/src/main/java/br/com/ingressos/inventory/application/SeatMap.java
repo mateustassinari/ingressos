@@ -3,6 +3,7 @@ package br.com.ingressos.inventory.application;
 import br.com.ingressos.inventory.domain.EventDayId;
 import br.com.ingressos.inventory.domain.SeatLabel;
 import br.com.ingressos.shared.Money;
+import java.time.Instant;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
@@ -20,8 +21,8 @@ public record SeatMap(EventDayId eventDayId, List<Section> sections) {
             int available, List<Tier> tiers, List<Seat> seats) {
     }
 
-    /** Um lote do setor; {@code maxQuantity} nulo é o lote sem limite de vagas. */
-    public record Tier(String name, Money price, @Nullable Integer maxQuantity) {
+    /** Um lote do setor. {@code maxQuantity} nulo: não acaba por quantidade. {@code availableUntil} nulo: nem por data. */
+    public record Tier(String name, Money price, @Nullable Integer maxQuantity, @Nullable Instant availableUntil) {
     }
 
     /**

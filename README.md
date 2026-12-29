@@ -119,6 +119,8 @@ curl -X POST localhost:8081/event-days/{id}/holds -H 'X-Admission-Token: {admiss
 
 Na pista não há lugar marcado: o pedido leva a quantidade, `{"section": "Pista", "quantity": 2}`. Nos dois casos a reserva pode sair parcial: quem pede 4 e só encontra 3 recebe `partial` verdadeiro e fica com as 3 ou desiste ([ADR 2](docs/adr/0002-reserva-por-assento.md)).
 
+O preço é o do lote que vale na hora da reserva, e não muda até o pagamento. Um lote acaba quando vende a quantidade dele (`maxQuantity`) ou quando chega a data (`availableUntil`), o que vier primeiro. O que vale agora aparece em `GET /event-days/{id}/seat-map`.
+
 O Inventário confere o token com a chave pública da Fila, que ele guarda em memória. Recarregar a página devolve o token com o mesmo prazo. Quem deixa o prazo passar pode entrar de novo, no fim da fila.
 
 Cada conta tem no máximo 6 ingressos por sessão, somando os reservados e os comprados, na pista e nas cadeiras (`inventory.purchase-limit`). O pedido que passa do limite é recusado inteiro, com 422, e `remaining` diz quantos ainda cabem. Uma reserva que vence ou é liberada deixa de contar.
