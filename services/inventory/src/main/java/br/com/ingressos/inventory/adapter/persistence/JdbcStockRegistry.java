@@ -10,7 +10,8 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
-/** Grava o estoque da sessão: setores, lotes e, no numerado, um registro por assento, todos livres. */
+/** Grava o estoque da sessão: setores, lotes e as vagas, todas livres. No numerado, um registro por assento; na pista,
+ * um número por setor. */
 @Repository
 class JdbcStockRegistry implements StockRegistry {
 
@@ -33,8 +34,8 @@ class JdbcStockRegistry implements StockRegistry {
         UUID id = eventDay.eventDayId().value();
         for (PublishedEventDay.Section section : eventDay.sections()) {
             jdbc.sql("""
-                    INSERT INTO section (event_day_id, name, mode, capacity)
-                    VALUES (:id, :name, :mode, :capacity)
+                    INSERT INTO section (event_day_id, name, mode, capacity, available)
+                    VALUES (:id, :name, :mode, :capacity, CASE :mode WHEN 'GENERAL_ADMISSION' THEN :capacity END)
                     """)
                     .param("id", id)
                     .param("name", section.name())

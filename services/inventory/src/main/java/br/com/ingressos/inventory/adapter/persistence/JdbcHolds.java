@@ -13,28 +13,33 @@ import br.com.ingressos.inventory.domain.PriceLadder;
 import br.com.ingressos.inventory.domain.PricedSeat;
 import br.com.ingressos.inventory.domain.SeatLabel;
 import br.com.ingressos.inventory.domain.SeatRequest;
+import br.com.ingressos.inventory.domain.StandingRequest;
+import br.com.ingressos.inventory.domain.TicketRequest;
 import br.com.ingressos.shared.DomainRuleViolation;
 import br.com.ingressos.shared.Money;
 import java.sql.Timestamp;
+import java.sql.Types;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /**
- * As tabelas {@code hold} e {@code hold_seat}: o que toda estratégia grava da mesma forma.
+ * As tabelas {@code hold}, {@code hold_seat} e {@code hold_standing}: o que toda estratégia grava da mesma forma.
  * O que muda entre estratégias é só como o assento é retido.
  *
  * <p><b>Ordem dos locks:</b> todo comando que trava assentos os trava na ordem setor, fileira e número.
  * Duas transações que querem os mesmos assentos esperam uma pela outra na mesma ordem e nunca
  * ficam presas esperando ao contrário (deadlock). A reserva trava a linha do setor (a contagem do lote)
- * sempre <b>depois</b> dos assentos, e nenhum outro comando trava o setor: a ordem continua a mesma.
+ * sempre <b>depois</b> dos assentos. Devolver vagas de pista também: primeiro os assentos, depois os setores, em ordem.
  */
 @Repository
 public class JdbcHolds implements Holds {
@@ -61,7 +66,7 @@ public class JdbcHolds implements Holds {
     }
 
     /**
-     * Dá preço a {@code seats} assentos recém-obtidos e anda a contagem do lote (virada exata).
+     * Dá preço a {@code tickets} ingressos recém-obtidos e anda a contagem do lote (virada exata).
      *
      * <p>O {@code SELECT ... FOR NO KEY UPDATE} trava a linha do setor até o fim da transação: duas reservas
      * no mesmo setor contam uma depois da outra, e só uma delas pega a última vaga de um lote. O custo é que
@@ -73,7 +78,7 @@ public class JdbcHolds implements Holds {
      * esperando uma pela outra (deadlock, visto no teste de corrida). {@code FOR NO KEY UPDATE} não
      * conflita com ele, e serve, porque a contagem não muda a chave do setor.
      */
-    PriceLadder.Assignment takeTierPrices(SeatRequest request, int seats) {
+    PriceLadder.Assignment takeTierPrices(TicketRequest request, int tickets) {
         var position = jdbc.sql("""
                 SELECT current_tier, taken_in_tier FROM section
                 WHERE event_day_id = :eventDay AND name = :section
@@ -93,7 +98,7 @@ public class JdbcHolds implements Holds {
                 .query((rs, n) -> new PriceLadder.Tier(rs.getString("name"), Money.ofCents(rs.getLong("price_cents")),
                         rs.getObject("max_quantity", Integer.class)))
                 .list();
-        PriceLadder.Assignment assignment = PriceLadder.assign(tiers, position, seats);
+        PriceLadder.Assignment assignment = PriceLadder.assign(tiers, position, tickets);
         jdbc.sql("""
                 UPDATE section SET current_tier = :current, taken_in_tier = :taken
                 WHERE event_day_id = :eventDay AND name = :section
@@ -106,17 +111,21 @@ public class JdbcHolds implements Holds {
         return assignment;
     }
 
-    void insert(HoldId holdId, BuyerId buyer, SeatRequest request, Instant expiresAt) {
+    void insert(HoldId holdId, BuyerId buyer, TicketRequest request, Instant expiresAt) {
+        String seats = request instanceof SeatRequest asked
+                ? asked.seats().stream().map(SeatLabel::toString).collect(Collectors.joining(",")) : "";
         jdbc.sql("""
-                INSERT INTO hold (id, event_day_id, section, buyer_id, expires_at, status, requested_seats)
-                VALUES (:id, :eventDay, :section, :buyer, :expiresAt, 'ACTIVE', :requested)
+                INSERT INTO hold (id, event_day_id, section, buyer_id, expires_at, status, requested_seats,
+                                  requested_standing)
+                VALUES (:id, :eventDay, :section, :buyer, :expiresAt, 'ACTIVE', :seats, :standing)
                 """)
                 .param("id", holdId.value())
                 .param("eventDay", request.eventDayId().value())
                 .param("section", request.section())
                 .param("buyer", buyer.value())
                 .param("expiresAt", Timestamp.from(expiresAt))
-                .param("requested", request.seats().stream().map(SeatLabel::toString).collect(Collectors.joining(",")))
+                .param("seats", seats)
+                .param("standing", request instanceof StandingRequest asked ? asked.quantity() : null, Types.INTEGER)
                 .update();
     }
 
@@ -126,6 +135,17 @@ public class JdbcHolds implements Holds {
                 .param("seat", seatId)
                 .param("price", price.cents())
                 .update();
+    }
+
+    /** Grava as vagas de pista obtidas, juntas por preço. */
+    void addStanding(HoldId holdId, List<Money> prices) {
+        var byPrice = prices.stream().collect(Collectors.groupingBy(Money::cents, Collectors.counting()));
+        byPrice.forEach((cents, quantity) ->
+                jdbc.sql("INSERT INTO hold_standing (hold_id, price_cents, quantity) VALUES (:hold, :price, :quantity)")
+                        .param("hold", holdId.value())
+                        .param("price", cents)
+                        .param("quantity", quantity)
+                        .update());
     }
 
     /**
@@ -167,7 +187,7 @@ public class JdbcHolds implements Holds {
                 .param("buyer", buyer.value())
                 .update();
         if (changed == 1) {
-            freeSeats(List.of(holdId.value()));
+            returnToStock(List.of(holdId.value()));
             return Release.RELEASED;
         }
         return jdbc.sql("SELECT status FROM hold WHERE id = :id AND buyer_id = :buyer")
@@ -221,7 +241,7 @@ public class JdbcHolds implements Holds {
                 .param("id", holdId.value())
                 .update();
         if (changed == 1) {
-            freeSeats(List.of(holdId.value()));
+            returnToStock(List.of(holdId.value()));
         }
         return changed == 1;
     }
@@ -246,14 +266,40 @@ public class JdbcHolds implements Holds {
                         new EventDayId(rs.getObject("event_day_id", UUID.class))))
                 .list();
         if (!expired.isEmpty()) {
-            freeSeats(expired.stream().map(hold -> hold.holdId().value()).toList());
+            returnToStock(expired.stream().map(hold -> hold.holdId().value()).toList());
         }
         return expired;
     }
 
-    /** Devolve ao estoque os assentos das reservas, travando-os na ordem de sempre. */
-    private void freeSeats(List<UUID> holdIds) {
+    /** Devolve ao estoque os assentos e as vagas de pista das reservas, travando-os na ordem de sempre. */
+    private void returnToStock(List<UUID> holdIds) {
         setSeats(holdIds, "FREE");
+        List<StandingReturn> standing = jdbc.sql("""
+                SELECT h.event_day_id, h.section, sum(hs.quantity) AS quantity
+                FROM hold h JOIN hold_standing hs ON hs.hold_id = h.id
+                WHERE h.id IN (:holds)
+                GROUP BY h.event_day_id, h.section
+                ORDER BY h.event_day_id, h.section
+                """)
+                .param("holds", holdIds)
+                .query((rs, n) -> new StandingReturn(rs.getObject("event_day_id", UUID.class), rs.getString("section"),
+                        rs.getInt("quantity")))
+                .list();
+        // Um setor por vez, em ordem: cada UPDATE soma sobre o valor mais novo da linha.
+        for (StandingReturn section : standing) {
+            jdbc.sql("""
+                    UPDATE section SET available = available + :quantity
+                    WHERE event_day_id = :eventDay AND name = :section
+                    """)
+                    .param("quantity", section.quantity())
+                    .param("eventDay", section.eventDayId())
+                    .param("section", section.section())
+                    .update();
+        }
+    }
+
+    /** Quantas vagas de pista voltam para um setor. */
+    private record StandingReturn(UUID eventDayId, String section, int quantity) {
     }
 
     /** Muda o status dos assentos das reservas, travando-os na ordem de sempre. */
@@ -274,13 +320,14 @@ public class JdbcHolds implements Holds {
     @Override
     public Optional<Hold> find(HoldId id) {
         return jdbc.sql("""
-                SELECT id, event_day_id, section, buyer_id, expires_at, status, requested_seats
+                SELECT id, event_day_id, section, buyer_id, expires_at, status, requested_seats, requested_standing
                 FROM hold WHERE id = :id
                 """)
                 .param("id", id.value())
                 .query(HoldRow.class)
                 .optional()
-                .map(row -> row.toHold(obtainedSeats(id)));
+                .map(row -> row.requestedStanding() == null ? row.toHold(obtainedSeats(id))
+                        : row.toStandingHold(row.requestedStanding(), obtainedStanding(id)));
     }
 
     private List<PricedSeat> obtainedSeats(HoldId id) {
@@ -294,8 +341,22 @@ public class JdbcHolds implements Holds {
                 .list();
     }
 
+    /** O preço de cada vaga de pista obtida, do lote mais barato para o mais caro. */
+    private List<Money> obtainedStanding(HoldId id) {
+        return jdbc.sql("SELECT price_cents, quantity FROM hold_standing WHERE hold_id = :id ORDER BY price_cents")
+                .param("id", id.value())
+                .query((rs, rowNum) -> Collections.nCopies(rs.getInt("quantity"), Money.ofCents(rs.getLong("price_cents"))))
+                .list().stream().flatMap(List::stream).toList();
+    }
+
     private record HoldRow(UUID id, UUID eventDayId, String section, UUID buyerId, Timestamp expiresAt,
-            String status, String requestedSeats) {
+            String status, String requestedSeats, @Nullable Integer requestedStanding) {
+
+        Hold toStandingHold(int requested, List<Money> prices) {
+            return Hold.standing(new HoldId(id), new BuyerId(buyerId),
+                    new StandingRequest(new EventDayId(eventDayId), section, requested),
+                    prices, expiresAt.toInstant(), HoldStatus.valueOf(status));
+        }
 
         Hold toHold(List<PricedSeat> obtained) {
             var requested = Arrays.stream(requestedSeats.split(",")).map(SeatLabel::parse).toList();

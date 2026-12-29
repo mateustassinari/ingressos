@@ -34,12 +34,12 @@ class JdbcSeatMaps implements SeatMaps {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Optional<SeatMap> find(EventDayId eventDayId) {
         List<SectionRow> sections = jdbc.sql("""
-                SELECT name, mode, capacity, current_tier, taken_in_tier FROM section
+                SELECT name, mode, capacity, current_tier, taken_in_tier, available FROM section
                 WHERE event_day_id = :eventDay ORDER BY name
                 """)
                 .param("eventDay", eventDayId.value())
                 .query((rs, n) -> new SectionRow(rs.getString("name"), rs.getString("mode"), rs.getInt("capacity"),
-                        rs.getInt("current_tier"), rs.getInt("taken_in_tier")))
+                        rs.getInt("current_tier"), rs.getInt("taken_in_tier"), rs.getInt("available")))
                 .list();
         if (sections.isEmpty()) {
             return Optional.empty();
@@ -84,11 +84,13 @@ class JdbcSeatMaps implements SeatMaps {
             List<SeatMap.Seat> sectionSeats = new ArrayList<>(seats.getOrDefault(section.name(), List.of()));
             sectionSeats.sort(Comparator.comparing(SeatMap.Seat::label));
             result.add(new SeatMap.Section(section.name(), section.mode(), section.capacity(), section.currentTier(),
-                    section.takenInTier(), tiers.getOrDefault(section.name(), List.of()), sectionSeats));
+                    section.takenInTier(), sectionSeats.isEmpty() ? section.available()
+                            : (int) sectionSeats.stream().filter(seat -> "FREE".equals(seat.status())).count(),
+                    tiers.getOrDefault(section.name(), List.of()), sectionSeats));
         }
         return Optional.of(new SeatMap(eventDayId, result));
     }
 
-    private record SectionRow(String name, String mode, int capacity, int currentTier, int takenInTier) {
+    private record SectionRow(String name, String mode, int capacity, int currentTier, int takenInTier, int available) {
     }
 }
