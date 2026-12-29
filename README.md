@@ -160,6 +160,18 @@ Num rastro, **Related logs** mostra o que os serviços escreveram naquela compra
 
 Enviam dados o principal, a Fila, o Inventário e a Notificação. O PSP falso e a página de demonstração, não: fazem o papel de quem está de fora, e o número do rastro nunca é enviado a uma empresa de fora.
 
+#### Metas e alertas
+
+O painel **Metas da venda** mostra o que é prometido ao comprador e quanto da margem de erro ainda resta ([ADR 16](docs/adr/0016-metas-de-servico.md)):
+
+| Parte | Meta |
+| --- | --- |
+| Fila | 99,9% das entradas sem erro nosso |
+| Reserva | 99% respondidas em até 500 ms |
+| Compra | 99,5% dos pedidos com resultado em até 1 minuto |
+
+O alerta olha a velocidade em que a margem é gasta: um erro isolado não avisa ninguém, e uma queda avisa em minutos. O PSP fora do ar tem um alerta próprio, porque para a venda inteira. Para vê-lo, derrube o PSP falso durante uma venda, como em [Sala de espera](#sala-de-espera). Os alertas aparecem no próprio painel.
+
 O principal, a Fila e o Inventário dizem se estão prontos para receber gente em `/actuator/health/readiness`: 503 enquanto ligam, 200 depois. O principal só fica pronto depois de se aquecer.
 
 ### Página de demonstração

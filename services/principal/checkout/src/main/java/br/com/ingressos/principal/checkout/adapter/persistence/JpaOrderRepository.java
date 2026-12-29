@@ -25,13 +25,15 @@ class JpaOrderRepository implements OrderRepository {
 
     private final OrderJpaRepository jpa;
     private final Clock clock;
+    private final OrderGoal goal;
     private final CommittedMetrics.Count created;
     /** Do pedido criado até um fim claro para o comprador. */
     private final Map<OrderStatus, CommittedMetrics.Durations> finished = new EnumMap<>(OrderStatus.class);
 
-    JpaOrderRepository(OrderJpaRepository jpa, Clock clock, CommittedMetrics metrics) {
+    JpaOrderRepository(OrderJpaRepository jpa, Clock clock, OrderGoal goal, CommittedMetrics metrics) {
         this.jpa = jpa;
         this.clock = clock;
+        this.goal = goal;
         this.created = metrics.count("ingressos.orders.created");
         for (var end : List.of(OrderStatus.PAID, OrderStatus.NOT_PAID)) {
             finished.put(end, metrics.durations("ingressos.orders.finished", "outcome", end.name()));
@@ -84,7 +86,9 @@ class JpaOrderRepository implements OrderRepository {
         }
         CommittedMetrics.Durations end = finished.get(order.status());
         if (end != null && before != order.status()) {
-            end.record(Duration.between(order.createdAt(), Instant.now(clock)));
+            Duration took = Duration.between(order.createdAt(), Instant.now(clock));
+            end.record(took);
+            goal.finished(order.id(), took);
         }
     }
 }
