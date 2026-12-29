@@ -6,6 +6,7 @@ import br.com.ingressos.inventory.domain.PriceLadder.Advance;
 import br.com.ingressos.inventory.domain.PriceLadder.Position;
 import br.com.ingressos.inventory.domain.PriceLadder.Tier;
 import br.com.ingressos.shared.Money;
+import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -65,7 +66,7 @@ class PriceLadderTest {
         assertThat(result.advances()).isEmpty();
     }
 
-    /** Lote que vira só por data fica vigente até a data ser tratada. */
+    /** Lote que vira só por data não acaba por vender muito. */
     @Test
     void aTierWithoutQuantityDoesNotAdvanceByCount() {
         var byDate = List.of(new Tier("Pré-venda", P150, null), new Tier("Geral", P200, null));
@@ -74,6 +75,50 @@ class PriceLadderTest {
 
         assertThat(result.prices()).containsOnly(P150);
         assertThat(result.advances()).isEmpty();
+    }
+
+    /** Na hora marcada o lote já não vale; um instante antes, ainda vale. */
+    @Test
+    void aTierEndsExactlyAtItsDate() {
+        Instant midnight = Instant.parse("2027-02-11T03:00:00Z");
+
+        assertThat(Tier.at(midnight.minusNanos(1_000), "Lote 1", P150, null, midnight).ended()).isFalse();
+        assertThat(Tier.at(midnight, "Lote 1", P150, null, midnight).ended()).isTrue();
+        assertThat(Tier.at(midnight, "Lote 1", P150, null, null).ended()).isFalse();
+    }
+
+    @Test
+    void aTierEndedByDateGivesWayToTheNext() {
+        var byDate = List.of(new Tier("Lote 1", P150, 100, true), new Tier("Lote 2", P200, null));
+
+        var result = PriceLadder.assign(byDate, new Position(0, 40), 2);
+
+        assertThat(result.prices()).containsExactly(P200, P200);
+        assertThat(result.next()).isEqualTo(new Position(1, 2));
+        assertThat(result.advances()).containsExactly(new Advance("Lote 1", "Lote 2", P200));
+    }
+
+    /** Ninguém reservou enquanto dois lotes acabavam: o próximo comprador já cai no terceiro. */
+    @Test
+    void severalEndedTiersAreSkippedAtOnce() {
+        var byDate = List.of(new Tier("Lote 1", P150, null, true), new Tier("Lote 2", P200, null, true),
+                new Tier("Lote 3", P260, null));
+
+        assertThat(PriceLadder.current(byDate, new Position(0, 7))).isEqualTo(new Position(2, 0));
+        var result = PriceLadder.assign(byDate, new Position(0, 7), 1);
+        assertThat(result.prices()).containsExactly(P260);
+        assertThat(result.advances()).extracting(Advance::toTier).containsExactly("Lote 2", "Lote 3");
+    }
+
+    /** O lote 1 acaba por quantidade no meio da reserva, e a data do lote 2 já tinha passado. */
+    @Test
+    void aTierEndedBeforeItsTurnIsNeverSold() {
+        var byDate = List.of(new Tier("Lote 1", P150, 3), new Tier("Lote 2", P200, 50, true), new Tier("Lote 3", P260, null));
+
+        var result = PriceLadder.assign(byDate, new Position(0, 2), 2);
+
+        assertThat(result.prices()).containsExactly(P150, P260);
+        assertThat(result.next()).isEqualTo(new Position(2, 1));
     }
 
     /** O preço só sobe: a contagem nunca anda para trás, para qualquer sequência de reservas. */

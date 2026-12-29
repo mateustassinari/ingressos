@@ -19,6 +19,7 @@ import br.com.ingressos.shared.DomainRuleViolation;
 import br.com.ingressos.shared.Money;
 import java.sql.Timestamp;
 import java.sql.Types;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -45,9 +46,11 @@ import org.springframework.stereotype.Repository;
 public class JdbcHolds implements Holds {
 
     private final JdbcClient jdbc;
+    private final Clock clock;
 
-    JdbcHolds(JdbcClient jdbc) {
+    JdbcHolds(JdbcClient jdbc, Clock clock) {
         this.jdbc = jdbc;
+        this.clock = clock;
     }
 
     /** Confere que o setor existe nesta sessão e é numerado, antes de gravar qualquer coisa. */
@@ -88,15 +91,19 @@ public class JdbcHolds implements Holds {
                 .param("section", request.section())
                 .query((rs, n) -> new PriceLadder.Position(rs.getInt("current_tier"), rs.getInt("taken_in_tier")))
                 .single();
+        // Lido com o setor travado: quem espera a vez paga pelo lote do instante em que é atendido, e as reservas são
+        // contadas na mesma ordem em que o tempo passa.
+        Instant now = clock.instant();
         List<PriceLadder.Tier> tiers = jdbc.sql("""
-                SELECT name, price_cents, max_quantity FROM price_tier
+                SELECT name, price_cents, max_quantity, available_until FROM price_tier
                 WHERE event_day_id = :eventDay AND section = :section
                 ORDER BY position
                 """)
                 .param("eventDay", request.eventDayId().value())
                 .param("section", request.section())
-                .query((rs, n) -> new PriceLadder.Tier(rs.getString("name"), Money.ofCents(rs.getLong("price_cents")),
-                        rs.getObject("max_quantity", Integer.class)))
+                .query((rs, n) -> PriceLadder.Tier.at(now, rs.getString("name"),
+                        Money.ofCents(rs.getLong("price_cents")), rs.getObject("max_quantity", Integer.class),
+                        instant(rs.getTimestamp("available_until"))))
                 .list();
         PriceLadder.Assignment assignment = PriceLadder.assign(tiers, position, tickets);
         jdbc.sql("""
@@ -109,6 +116,10 @@ public class JdbcHolds implements Holds {
                 .param("section", request.section())
                 .update();
         return assignment;
+    }
+
+    static @Nullable Instant instant(@Nullable Timestamp timestamp) {
+        return timestamp == null ? null : timestamp.toInstant();
     }
 
     void insert(HoldId holdId, BuyerId buyer, TicketRequest request, Instant expiresAt) {

@@ -4,6 +4,7 @@ import br.com.ingressos.inventory.application.EventDayNotFoundException;
 import br.com.ingressos.inventory.application.SeatMap;
 import br.com.ingressos.inventory.application.SeatMaps;
 import br.com.ingressos.inventory.domain.EventDayId;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -52,7 +53,7 @@ class SeatMapController {
             for (int i = 0; i < section.tiers().size(); i++) {
                 SeatMap.Tier tier = section.tiers().get(i);
                 String status = i < section.currentTier() ? "CLOSED" : i == section.currentTier() ? "CURRENT" : "UPCOMING";
-                tiers.add(new TierResponse(tier.name(), tier.price().toPlainString(), tier.maxQuantity(), status));
+                tiers.add(new TierResponse(tier.name(), tier.price().toPlainString(), tier.maxQuantity(), tier.availableUntil(), status));
             }
             SeatMap.Tier current = section.tiers().get(section.currentTier());
             Integer remaining = current.maxQuantity() == null ? null : current.maxQuantity() - section.takenInTier();
@@ -61,8 +62,9 @@ class SeatMapController {
         }
     }
 
-    /** {@code status}: CLOSED (esgotado, não volta), CURRENT (vigente) ou UPCOMING. */
-    record TierResponse(String name, String price, @Nullable Integer maxQuantity, String status) {
+    /** {@code status}: CLOSED (esgotado ou encerrado pela data, não volta), CURRENT (vigente) ou UPCOMING. */
+    record TierResponse(String name, String price, @Nullable Integer maxQuantity, @Nullable Instant availableUntil,
+            String status) {
     }
 
     record SeatResponse(String seat, String status, int activeHolds, boolean returned) {
