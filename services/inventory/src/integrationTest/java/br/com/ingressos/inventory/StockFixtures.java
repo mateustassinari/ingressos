@@ -32,4 +32,12 @@ final class StockFixtures {
                                 new PublishedEventDay.Tier("Lote 2", 20_000, 5, null),
                                 new PublishedEventDay.Tier("Lote 3", 26_000, null, null)))));
     }
+
+    /** Só uma pista: o primeiro lote vende {@code firstTier} vagas a R$ 100, e o resto sai a R$ 150. */
+    static PublishedEventDay standing(EventDayId id, int capacity, int firstTier) {
+        return new PublishedEventDay(id, List.of(
+                new PublishedEventDay.Section("Pista", "GENERAL_ADMISSION", capacity, List.of(),
+                        List.of(new PublishedEventDay.Tier("Lote 1", 10_000, firstTier, null),
+                                new PublishedEventDay.Tier("Lote 2", 15_000, null, null)))));
+    }
 }

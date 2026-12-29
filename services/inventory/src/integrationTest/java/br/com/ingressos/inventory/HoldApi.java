@@ -26,18 +26,32 @@ final class HoldApi {
 
     /** Reserva no setor "Cadeira". {@code seats} em JSON, por exemplo {@code ["A1", "A2"]}. */
     MvcTestResult reserve(EventDayId eventDay, UUID buyer, String idempotencyKey, String seats) {
-        lastEventDay.put(buyer, eventDay.value());
-        return mvc.post().uri("/event-days/" + eventDay.value() + "/holds")
-                .header("X-Admission-Token", StubQueue.admit(buyer, eventDay.value()))
-                .header("Idempotency-Key", idempotencyKey)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"section\": \"Cadeira\", \"seats\": " + seats + "}")
-                .exchange();
+        return post(eventDay, buyer, idempotencyKey, "{\"section\": \"Cadeira\", \"seats\": " + seats + "}");
     }
 
     /** Reserva com uma Idempotency-Key nova, como uma primeira tentativa. */
     MvcTestResult reserve(EventDayId eventDay, UUID buyer, String seats) {
         return reserve(eventDay, buyer, UUID.randomUUID().toString(), seats);
+    }
+
+    /** Reserva vagas no setor "Pista". */
+    MvcTestResult reserveStanding(EventDayId eventDay, UUID buyer, String idempotencyKey, int quantity) {
+        return post(eventDay, buyer, idempotencyKey, "{\"section\": \"Pista\", \"quantity\": " + quantity + "}");
+    }
+
+    MvcTestResult reserveStanding(EventDayId eventDay, UUID buyer, int quantity) {
+        return reserveStanding(eventDay, buyer, UUID.randomUUID().toString(), quantity);
+    }
+
+    /** Reserva com o corpo escrito no teste. */
+    MvcTestResult post(EventDayId eventDay, UUID buyer, String idempotencyKey, String body) {
+        lastEventDay.put(buyer, eventDay.value());
+        return mvc.post().uri("/event-days/" + eventDay.value() + "/holds")
+                .header("X-Admission-Token", StubQueue.admit(buyer, eventDay.value()))
+                .header("Idempotency-Key", idempotencyKey)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body)
+                .exchange();
     }
 
     MvcTestResult release(UUID holdId, UUID buyer) {

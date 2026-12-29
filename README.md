@@ -29,7 +29,7 @@ O limite troca a corrida de velocidade por uma de CPFs: com 200 contas em vez de
 | Serviço | Porta | O que faz |
 | --- | --- | --- |
 | `principal` | 8080 | Monolito modular: identidade (conta e login), catálogo, checkout (pedido e saga) e pagamento (PSP e webhook) |
-| `inventory` | 8081 | Estoque e reserva de assentos, sem assento duplicado |
+| `inventory` | 8081 | Estoque e reserva de assentos e de pista, sem assento duplicado nem venda acima da capacidade |
 | `notification` | 8082 | Lê os eventos e envia os e-mails por uma fila de trabalho (em Kotlin) |
 | `fake-psp` | 8090 | Meio de pagamento falso: aprova, recusa, demora, perde o webhook ou sai do ar |
 | `queue` | 8085 | Sala de espera: um lugar por conta, por ordem de chegada, e a chamada para comprar |
@@ -117,9 +117,11 @@ curl -X POST localhost:8081/event-days/{id}/holds -H 'X-Admission-Token: {admiss
   -H "Idempotency-Key: $(uuidgen)" -H 'Content-Type: application/json' -d '{"section": "Plateia", "seats": ["A1", "A2"]}'
 ```
 
+Na pista não há lugar marcado: o pedido leva a quantidade, `{"section": "Pista", "quantity": 2}`. Nos dois casos a reserva pode sair parcial: quem pede 4 e só encontra 3 recebe `partial` verdadeiro e fica com as 3 ou desiste ([ADR 2](docs/adr/0002-reserva-por-assento.md)).
+
 O Inventário confere o token com a chave pública da Fila, que ele guarda em memória. Recarregar a página devolve o token com o mesmo prazo. Quem deixa o prazo passar pode entrar de novo, no fim da fila.
 
-Cada conta tem no máximo 6 ingressos por sessão, somando os reservados e os comprados (`inventory.purchase-limit`). O pedido que passa do limite é recusado inteiro, com 422, e `remaining` diz quantos ainda cabem. Uma reserva que vence ou é liberada deixa de contar.
+Cada conta tem no máximo 6 ingressos por sessão, somando os reservados e os comprados, na pista e nas cadeiras (`inventory.purchase-limit`). O pedido que passa do limite é recusado inteiro, com 422, e `remaining` diz quantos ainda cabem. Uma reserva que vence ou é liberada deixa de contar.
 
 No perfil `dev`, a verificação humana é falsa: recusa os tokens que começam com `robot` e aprova os outros. Fora dele, quem confere é o Cloudflare Turnstile ([ADR 7](docs/adr/0007-verificacao-humana-comprada.md)), e a Fila não sobe sem estas variáveis:
 

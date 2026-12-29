@@ -74,11 +74,11 @@ class OutboxInventoryEventPublisher implements InventoryEventPublisher {
         switch (event) {
             case HoldCreated e -> {
                 created.add();
-                seatsReserved.add(e.obtained().size());
+                seatsReserved.add(e.quantity());
             }
             case HoldConfirmed e -> {
                 confirmed.add();
-                seatsSold.add(e.seats().size());
+                seatsSold.add(e.quantity());
             }
             case HoldReleased e -> Objects.requireNonNull(released.get(e.reason())).add();
             case HoldExpired e -> expired.add();

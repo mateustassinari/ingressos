@@ -11,7 +11,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * Quantos assentos há agora em cada situação, somando todas as sessões (ADR 15).
+ * Quantos lugares há agora em cada situação, assentos e vagas de pista, somando todas as sessões (ADR 15).
  * Sem envio de métricas, o banco não é consultado.
  */
 @Component
@@ -34,10 +34,17 @@ class SeatState {
     private Map<String, Long> count() {
         var result = new HashMap<String, Long>();
         jdbc.sql("""
-                WITH sold AS (SELECT count(*) AS seats FROM hold_seat JOIN hold ON hold.id = hold_id
-                              WHERE status = 'CONFIRMED'),
-                     taken AS (SELECT count(*) AS seats FROM seat WHERE status <> 'FREE')
-                SELECT 'FREE' AS state, count(*) AS seats FROM seat WHERE status = 'FREE'
+                WITH sold AS (SELECT (SELECT count(*) FROM hold_seat JOIN hold ON hold.id = hold_id
+                                      WHERE status = 'CONFIRMED')
+                                   + (SELECT coalesce(sum(quantity), 0) FROM hold_standing
+                                      JOIN hold ON hold.id = hold_id WHERE status = 'CONFIRMED') AS seats),
+                     standing AS (SELECT coalesce(sum(available), 0) AS free,
+                                         coalesce(sum(capacity - available), 0) AS taken
+                                  FROM section WHERE mode = 'GENERAL_ADMISSION'),
+                     taken AS (SELECT (SELECT count(*) FROM seat WHERE status <> 'FREE') + standing.taken AS seats
+                               FROM standing)
+                SELECT 'FREE' AS state, (SELECT count(*) FROM seat WHERE status = 'FREE') + standing.free AS seats
+                FROM standing
                 UNION ALL
                 SELECT 'SOLD', seats FROM sold
                 UNION ALL

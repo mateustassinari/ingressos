@@ -20,7 +20,7 @@
 | **Posição plausível** | `isViable()` | Posição que ainda pode receber vaga (vagas que podem voltar + margem) | Fila | As demais recebem "esgotado" e são liberadas |
 | **Token de liberação** | `AdmissionToken` | Token assinado (id da conta, sessão, validade) entregue a quem foi chamado | Fila (emite), Inventário (valida) | A reserva sai sempre em nome da conta do token; o Inventário valida localmente ([ADR 14](../adr/0014-token-da-fila-assinado.md)). Vencido, a pessoa pode entrar de novo, no fim da fila |
 | **Esgotado** | `SoldOut` | *Calculado*: não há vaga livre nem vaga que possa voltar para aquela posição | Fila, Inventário | "Sem vaga agora" ≠ "sem vaga para sempre" |
-| **Reserva** | `Hold` | Retenção de estoque com preço travado e prazo para pagar | Inventário | Pode ser parcial em setor numerado. Criada pelo cliente direto no Inventário |
+| **Reserva** | `Hold` | Retenção de estoque com preço travado e prazo para pagar | Inventário | Pode ser parcial, no numerado e na pista. Criada pelo cliente direto no Inventário |
 | **Preço travado** | `LockedPrice` | Preço do lote vigente no momento da reserva | Inventário | Não muda se o lote virar depois |
 | **Limites da sessão** | `PurchaseLimits` | Contadores por comprador (≤ N) e slots de titular (≤ 1 por CPF) | Inventário | Invariantes "agora" |
 | **Limite por conta** | `PurchaseLimit` | Quantos ingressos uma conta pode ter na sessão, somando reservados e comprados: 6 | Inventário | O pedido que passa do limite é recusado inteiro. Reserva vencida ou liberada deixa de contar |

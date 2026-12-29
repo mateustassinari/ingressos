@@ -7,14 +7,14 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A virada exata do lote num setor numerado: quem pega a última vaga de um lote faz o próximo valer.
+ * A virada exata do lote num setor: quem pega a última vaga de um lote faz o próximo valer.
  *
  * <p>O lote é só o preço; o estoque é do setor. A contagem de cada lote só anda para a frente: uma
- * reserva que vence ou é liberada devolve o assento ao setor, mas não "desconta" a vaga do lote. Por
- * isso o lote vigente nunca volta, e o assento devolvido é vendido pelo preço de agora.
+ * reserva que vence ou é liberada devolve o lugar ao setor, mas não "desconta" a vaga do lote. Por
+ * isso o lote vigente nunca volta, e o lugar devolvido é vendido pelo preço de agora.
  *
- * <p>Os assentos de uma reserva recebem preço um a um, na ordem: uma reserva que atravessa a virada paga
- * cada assento pelo lote dele.
+ * <p>Os ingressos de uma reserva recebem preço um a um, na ordem: uma reserva que atravessa a virada paga
+ * cada ingresso pelo lote dele.
  *
  * <p>Por enquanto só a virada por quantidade. Um lote que vira por data fica vigente até a data ser
  * tratada (ainda não feito).

@@ -29,7 +29,9 @@ class JdbcBuyerSeats implements BuyerSeats {
                 .query((rs, n) -> true)
                 .single();
         return jdbc.sql("""
-                SELECT count(*) FROM hold h JOIN hold_seat hs ON hs.hold_id = h.id
+                SELECT coalesce(sum((SELECT count(*) FROM hold_seat WHERE hold_id = h.id)
+                    + (SELECT coalesce(sum(quantity), 0) FROM hold_standing WHERE hold_id = h.id)), 0)
+                FROM hold h
                 WHERE h.event_day_id = :eventDay AND h.buyer_id = :buyer
                   AND h.status IN ('ACTIVE', 'AWAITING_CONFIRMATION', 'CONFIRMED')
                 """)

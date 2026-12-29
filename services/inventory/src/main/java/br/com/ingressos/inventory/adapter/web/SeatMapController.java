@@ -40,10 +40,11 @@ class SeatMapController {
     }
 
     /**
+     * {@code available}: quantas vagas livres, também na pista, onde {@code seats} vem vazia.
      * {@code currentTier}: o nome do lote vigente. {@code remainingInTier}: quantas vagas ainda restam nele;
      * nulo quando o lote não tem limite.
      */
-    record SectionResponse(String name, String mode, int capacity, String currentTier,
+    record SectionResponse(String name, String mode, int capacity, int available, String currentTier,
             @Nullable Integer remainingInTier, List<TierResponse> tiers, List<SeatResponse> seats) {
 
         static SectionResponse from(SeatMap.Section section) {
@@ -55,7 +56,7 @@ class SeatMapController {
             }
             SeatMap.Tier current = section.tiers().get(section.currentTier());
             Integer remaining = current.maxQuantity() == null ? null : current.maxQuantity() - section.takenInTier();
-            return new SectionResponse(section.name(), section.mode(), section.capacity(), current.name(), remaining,
+            return new SectionResponse(section.name(), section.mode(), section.capacity(), section.available(), current.name(), remaining,
                     tiers, section.seats().stream().map(SeatResponse::from).toList());
         }
     }

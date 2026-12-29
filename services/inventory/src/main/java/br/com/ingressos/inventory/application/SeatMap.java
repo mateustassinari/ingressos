@@ -14,10 +14,10 @@ public record SeatMap(EventDayId eventDayId, List<Section> sections) {
 
     /**
      * Um setor. {@code currentTier} é a posição do lote vigente em {@code tiers}, e {@code takenInTier},
-     * quantas vagas dele já foram entregues. Na pista, {@code seats} fica vazio.
+     * quantas vagas dele já foram entregues. {@code available}: quantas vagas o setor tem livres agora. Na pista, {@code seats} fica vazio.
      */
     public record Section(String name, String mode, int capacity, int currentTier, int takenInTier,
-            List<Tier> tiers, List<Seat> seats) {
+            int available, List<Tier> tiers, List<Seat> seats) {
     }
 
     /** Um lote do setor; {@code maxQuantity} nulo é o lote sem limite de vagas. */
