@@ -1,9 +1,11 @@
 package br.com.ingressos.queue.adapter.persistence;
 
 import br.com.ingressos.queue.application.CallingLine;
+import br.com.ingressos.queue.domain.DropReason;
 import br.com.ingressos.queue.domain.EventDayId;
 import br.com.ingressos.queue.domain.PositionId;
 import br.com.ingressos.queue.domain.QueuePosition;
+import br.com.ingressos.telemetry.CommittedMetrics;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
@@ -20,9 +22,11 @@ import org.springframework.stereotype.Repository;
 class JdbcCallingLine implements CallingLine {
 
     private final JdbcClient jdbc;
+    private final CommittedMetrics.Count soldOut;
 
-    JdbcCallingLine(JdbcClient jdbc) {
+    JdbcCallingLine(JdbcClient jdbc, CommittedMetrics metrics) {
         this.jdbc = jdbc;
+        this.soldOut = metrics.count("ingressos.queue.drops", "reason", DropReason.SOLD_OUT.name());
     }
 
     @Override
@@ -30,6 +34,8 @@ class JdbcCallingLine implements CallingLine {
         return jdbc.sql("""
                 SELECT r.event_day_id FROM waiting_room r
                 WHERE r.sales_open_at <= :now
+                  AND NOT EXISTS (SELECT 1 FROM availability a
+                                  WHERE a.event_day_id = r.event_day_id AND a.available = 0)
                   AND EXISTS (SELECT 1 FROM queue_position p
                               WHERE p.event_day_id = r.event_day_id AND p.status = 'WAITING')
                 """)
@@ -75,6 +81,55 @@ class JdbcCallingLine implements CallingLine {
                 .param("confirmBy", Timestamp.from(confirmBy))
                 .query(PositionRows::map)
                 .list();
+    }
+
+    @Override
+    public int countCalled(EventDayId eventDayId) {
+        return jdbc.sql("SELECT count(*) FROM queue_position WHERE event_day_id = :eventDay AND status = 'CALLED'")
+                .param("eventDay", eventDayId.value())
+                .query(Integer.class)
+                .single();
+    }
+
+    @Override
+    public long countInLine(EventDayId eventDayId, long atMost) {
+        return jdbc.sql("""
+                SELECT count(*) FROM (SELECT 1 FROM queue_position
+                                      WHERE event_day_id = :eventDay AND status IN ('PENDING', 'WAITING')
+                                      LIMIT :atMost) in_line
+                """)
+                .param("eventDay", eventDayId.value())
+                .param("atMost", atMost)
+                .query(Long.class)
+                .single();
+    }
+
+    /** Primeiro acha onde a fila é cortada; depois libera do corte para trás, sem travar quem fica. */
+    @Override
+    public int dropSoldOutAfter(EventDayId eventDayId, long kept, int limit) {
+        int dropped = jdbc.sql("""
+                WITH cut AS MATERIALIZED (
+                    SELECT coalesce(moved_to, number) AS place, number FROM queue_position
+                    WHERE event_day_id = :eventDay AND status IN ('PENDING', 'WAITING')
+                    ORDER BY coalesce(moved_to, number), number
+                    OFFSET :kept LIMIT 1),
+                without_chance AS MATERIALIZED (
+                    SELECT p.id AS drop_id FROM queue_position p, cut
+                    WHERE p.event_day_id = :eventDay AND p.status IN ('PENDING', 'WAITING')
+                      AND (coalesce(p.moved_to, p.number), p.number) >= (cut.place, cut.number)
+                    LIMIT :limit
+                    FOR UPDATE OF p SKIP LOCKED)
+                UPDATE queue_position SET status = 'DROPPED', drop_reason = 'SOLD_OUT', verifying_since = NULL
+                FROM without_chance WHERE id = drop_id
+                """)
+                .param("eventDay", eventDayId.value())
+                .param("kept", kept)
+                .param("limit", limit)
+                .update();
+        if (dropped > 0) {
+            soldOut.add(dropped);
+        }
+        return dropped;
     }
 
     @Override

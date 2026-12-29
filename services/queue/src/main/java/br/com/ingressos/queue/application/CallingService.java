@@ -1,5 +1,6 @@
 package br.com.ingressos.queue.application;
 
+import br.com.ingressos.queue.domain.Availability;
 import br.com.ingressos.queue.domain.CallingPace;
 import br.com.ingressos.queue.domain.EventDayId;
 import br.com.ingressos.queue.domain.QueueDomainEvent.QueuePositionCalled;
@@ -23,11 +24,14 @@ public class CallingService {
 
     private final CallingLine line;
     private final CallingPause pause;
+    private final Availabilities availabilities;
     private final QueueEventPublisher events;
     private final CallingSettings settings;
     private final Clock clock;
 
-    CallingService(CallingLine line, CallingPause pause, QueueEventPublisher events, CallingSettings settings, Clock clock) {
+    CallingService(CallingLine line, CallingPause pause, Availabilities availabilities,
+            QueueEventPublisher events, CallingSettings settings, Clock clock) {
+        this.availabilities = availabilities;
         this.line = line;
         this.pause = pause;
         this.events = events;
@@ -42,7 +46,7 @@ public class CallingService {
 
     /**
      * Chama as próximas pessoas de uma sala. Com mais de uma instância da Fila no ar, só uma chama por vez: o
-     * ritmo é da sala, e não de cada instância. Com o PSP fora do ar, ninguém é chamado.
+     * ritmo é da sala, e não de cada instância. Com o PSP fora do ar ou sem vaga livre, ninguém é chamado.
      *
      * @return quantas foram chamadas
      */
@@ -62,9 +66,14 @@ public class CallingService {
         if (turn.people() == 0) {
             return 0;
         }
+        // O ritmo gasto é o mesmo com ou sem vaga: o tempo sem chamar não vira crédito para chamar muita gente depois.
         line.spend(eventDayId, turn.spentUntil());
+        int people = Math.min(turn.people(), withTicketsFor(eventDayId));
+        if (people <= 0) {
+            return 0;
+        }
         Instant confirmBy = now.plus(settings.presenceWindow());
-        List<QueuePosition> called = line.callNext(eventDayId, turn.people(), confirmBy);
+        List<QueuePosition> called = line.callNext(eventDayId, people, confirmBy);
         for (QueuePosition position : called) {
             events.publish(new QueuePositionCalled(eventDayId, position.id(), position.accountId(), confirmBy,
                     position.lastChance()));
@@ -94,6 +103,19 @@ public class CallingService {
             }
         }
         return expired.size();
+    }
+
+    /**
+     * Para quantas pessoas ainda há vaga, descontadas as já chamadas que não confirmaram. Sem aviso do Inventário, não há
+     * limite: uma venda não pode parar porque o aviso atrasou.
+     */
+    private int withTicketsFor(EventDayId eventDayId) {
+        Optional<Availability> availability = availabilities.find(eventDayId);
+        if (availability.isEmpty()) {
+            return Integer.MAX_VALUE;
+        }
+        long people = (long) availability.get().available() * settings.peoplePerTicket();
+        return (int) Math.min(Integer.MAX_VALUE, people - (people == 0 ? 0 : line.countCalled(eventDayId)));
     }
 
     /** O tempo parado não conta como ritmo a gastar. */

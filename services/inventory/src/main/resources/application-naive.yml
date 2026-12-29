@@ -20,6 +20,8 @@ spring:
 inventory:
   catalog-events:
     group-id: inventory-naive
+  availability:
+    enabled: false
   reservation:
     strategy: naive
 

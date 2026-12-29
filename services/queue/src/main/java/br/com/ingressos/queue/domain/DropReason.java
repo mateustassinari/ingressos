@@ -7,5 +7,7 @@ public enum DropReason {
     /** Não confirmou presença nas duas vezes em que foi chamada. */
     ABSENT,
     /** Confirmou presença, mas o tempo para reservar acabou. Também acontece com quem já comprou. */
-    TIME_OVER
+    TIME_OVER,
+    /** Os ingressos acabaram, e quem está na frente já basta para os que ainda podem voltar. */
+    SOLD_OUT
 }

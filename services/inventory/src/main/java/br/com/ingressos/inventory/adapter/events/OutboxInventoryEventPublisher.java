@@ -1,12 +1,15 @@
 package br.com.ingressos.inventory.adapter.events;
 
+import br.com.ingressos.inventory.adapter.events.InventoryMessages.AvailabilityChangedV1;
 import br.com.ingressos.inventory.adapter.events.InventoryMessages.HoldAwaitingConfirmationV1;
 import br.com.ingressos.inventory.adapter.events.InventoryMessages.HoldConfirmedV1;
 import br.com.ingressos.inventory.adapter.events.InventoryMessages.HoldCreatedV2;
 import br.com.ingressos.inventory.adapter.events.InventoryMessages.HoldExpiredV1;
 import br.com.ingressos.inventory.adapter.events.InventoryMessages.HoldReleasedV1;
 import br.com.ingressos.inventory.adapter.events.InventoryMessages.PriceTierAdvancedV1;
+import br.com.ingressos.inventory.application.ChangedEventDays;
 import br.com.ingressos.inventory.application.InventoryEventPublisher;
+import br.com.ingressos.inventory.domain.AvailabilityChanged;
 import br.com.ingressos.inventory.domain.HoldAwaitingConfirmation;
 import br.com.ingressos.inventory.domain.HoldConfirmed;
 import br.com.ingressos.inventory.domain.HoldCreated;
@@ -31,6 +34,7 @@ class OutboxInventoryEventPublisher implements InventoryEventPublisher {
 
     static final String TOPIC = "inventory.events";
 
+    private final ChangedEventDays changed;
     private final OutboxWriter outbox;
     private final JsonMapper json;
     private final CommittedMetrics.Count created;
@@ -41,7 +45,9 @@ class OutboxInventoryEventPublisher implements InventoryEventPublisher {
     private final CommittedMetrics.Count seatsReserved;
     private final CommittedMetrics.Count seatsSold;
 
-    OutboxInventoryEventPublisher(OutboxWriter outbox, JsonMapper json, CommittedMetrics metrics) {
+    OutboxInventoryEventPublisher(OutboxWriter outbox, JsonMapper json, CommittedMetrics metrics,
+            ChangedEventDays changed) {
+        this.changed = changed;
         this.outbox = outbox;
         this.json = json;
         this.created = metrics.count("ingressos.holds", "outcome", "CREATED");
@@ -64,10 +70,14 @@ class OutboxInventoryEventPublisher implements InventoryEventPublisher {
             case HoldReleased e -> new Versioned(1, HoldReleasedV1.of(e));
             case HoldExpired e -> new Versioned(1, HoldExpiredV1.of(e));
             case PriceTierAdvanced e -> new Versioned(1, PriceTierAdvancedV1.of(e));
+            case AvailabilityChanged e -> new Versioned(1, AvailabilityChangedV1.of(e));
         };
         outbox.append(TOPIC, event.eventDayId().value().toString(), event.getClass().getSimpleName(),
                 message.version(), json.writeValueAsString(message.body()));
         count(event);
+        if (!(event instanceof AvailabilityChanged)) {
+            changed.addAfterCommit(event.eventDayId());
+        }
     }
 
     private void count(InventoryDomainEvent event) {
@@ -85,6 +95,9 @@ class OutboxInventoryEventPublisher implements InventoryEventPublisher {
             case PriceTierAdvanced e -> tierAdvances.add();
             case HoldAwaitingConfirmation e -> {
                 // O pagamento começou: ainda não é um resultado.
+            }
+            case AvailabilityChanged e -> {
+                // Só um retrato das vagas: a tela já o lê do banco.
             }
         }
     }

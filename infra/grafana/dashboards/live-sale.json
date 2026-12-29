@@ -664,6 +664,21 @@
                 }
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ingressos esgotados"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "text"
+                }
+              }
+            ]
           }
         ]
       },
@@ -720,6 +735,17 @@
           },
           "expr": "sum(rate(ingressos_queue_requeues_total[1m])) * 60",
           "legendFormat": "voltou para trás",
+          "range": true,
+          "interval": "10s"
+        },
+        {
+          "refId": "E",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(ingressos_queue_drops_total{reason=\"SOLD_OUT\"}[1m])) * 60",
+          "legendFormat": "ingressos esgotados",
           "range": true,
           "interval": "10s"
         }

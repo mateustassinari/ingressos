@@ -18,9 +18,10 @@ class CallingConfig {
             @Value("${queue.calling.ramp.step}") Duration rampStep,
             @Value("${queue.calling.presence-window}") Duration presenceWindow,
             @Value("${queue.calling.second-chance-after}") int secondChanceAfter,
+            @Value("${queue.calling.people-per-ticket}") int peoplePerTicket,
             AdmissionProperties admission) {
         return new CallingSettings(new CallingPace(peoplePerSecond),
                 new CallingRamp(rampStart, rampIncrease, rampStep), presenceWindow, admission.validity(),
-                secondChanceAfter);
+                secondChanceAfter, peoplePerTicket);
     }
 }

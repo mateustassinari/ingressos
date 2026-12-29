@@ -42,7 +42,7 @@ class WaitingRoomController {
     @GetMapping("/event-days/{id}/waiting-room")
     RoomResponse room(@PathVariable UUID id) {
         Room room = waitingRooms.describe(new EventDayId(id));
-        return new RoomResponse(room.open(), room.room().opensAt(), room.room().salesOpenAt(), room.serverTime());
+        return new RoomResponse(room.open(), room.soldOut(), room.room().opensAt(), room.room().salesOpenAt(), room.serverTime());
     }
 
     /**
@@ -82,22 +82,24 @@ class WaitingRoomController {
         }
     }
 
-    record RoomResponse(boolean open, Instant opensAt, Instant salesOpenAt, Instant serverTime) {
+    record RoomResponse(boolean open, boolean soldOut, Instant opensAt, Instant salesOpenAt, Instant serverTime) {
     }
 
     /**
      * @param paused a fila está parada porque o pagamento está instável: a página avisa e desliga o "estou aqui"
+     * @param noTicketsNow não há vaga livre agora: a página avisa que a fila espera uma reserva não paga voltar
      * @param secondsToConfirm para a contagem regressiva de quem foi chamado, sem depender do relógio da pessoa
      * @param admissionToken o token da fila, só para quem está na vez de comprar
      * @param secondsToReserve quanto falta para ele vencer
      */
-    record PlaceResponse(String status, long peopleAhead, boolean paused, boolean needsVerification, long secondsToConfirm,
+    record PlaceResponse(String status, long peopleAhead, boolean paused, boolean noTicketsNow, boolean needsVerification,
+            long secondsToConfirm,
             boolean lastChance, @Nullable String dropReason, @Nullable String admissionToken, long secondsToReserve,
             long askAgainInSeconds) {
 
         static PlaceResponse from(Place place) {
             Admission admission = place.admission();
-            return new PlaceResponse(place.status().name(), place.peopleAhead(), place.paused(),
+            return new PlaceResponse(place.status().name(), place.peopleAhead(), place.paused(), place.noTicketsNow(),
                     place.needsVerification(),
                     place.timeToConfirm().toSeconds(), place.lastChance(),
                     place.dropReason() == null ? null : place.dropReason().name(),

@@ -123,6 +123,8 @@ O preço é o do lote que vale na hora da reserva, e não muda até o pagamento.
 
 O Inventário confere o token com a chave pública da Fila, que ele guarda em memória. Recarregar a página devolve o token com o mesmo prazo. Quem deixa o prazo passar pode entrar de novo, no fim da fila.
 
+O Inventário avisa a Fila, pelo Redpanda, quando o número de vagas muda. Sem nenhuma livre, ninguém é chamado, e `noTicketsNow` vem verdadeiro na posição. Enquanto houver reserva sem pagar, os primeiros da fila continuam esperando, 3 pessoas para cada vaga que pode voltar (`queue.calling.people-per-ticket`). Os outros perdem o lugar com `dropReason` igual a `SOLD_OUT`, e quem chega sem chance recebe 409. Se uma vaga volta, a chamada recomeça sozinha.
+
 Cada conta tem no máximo 6 ingressos por sessão, somando os reservados e os comprados, na pista e nas cadeiras (`inventory.purchase-limit`). O pedido que passa do limite é recusado inteiro, com 422, e `remaining` diz quantos ainda cabem. Uma reserva que vence ou é liberada deixa de contar.
 
 No perfil `dev`, a verificação humana é falsa: recusa os tokens que começam com `robot` e aprova os outros. Fora dele, quem confere é o Cloudflare Turnstile ([ADR 7](docs/adr/0007-verificacao-humana-comprada.md)), e a Fila não sobe sem estas variáveis:
