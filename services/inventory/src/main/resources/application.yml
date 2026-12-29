@@ -78,6 +78,10 @@ inventory:
       # este tempo depois de a reserva vencer.
       interval: PT5S
       enabled: true
+  availability:
+    # De quanto em quanto tempo a Fila é avisada das vagas que restam, quando o número muda.
+    interval: PT1S
+    enabled: true
   reservation:
     # postgres: a estratégia correta. naive: a ingênua, que duplica assentos, só para comparação.
     strategy: postgres

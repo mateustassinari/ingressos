@@ -34,7 +34,7 @@ Chave: id da sessão.
 | CompradorLiberado | `BuyerAdmitted` | Presença confirmada; token de liberação emitido | — (métricas) |
 | FilaPausada | `QueuePaused` | O PSP caiu | Notificação, Suporte |
 | FilaRetomada | `QueueResumed` | O PSP voltou | Notificação, Suporte |
-| PosicoesLiberadasComoEsgotado | `PositionsReleasedAsSoldOut` | A projeção mostra que essas posições não terão vaga | Notificação |
+| PosicoesLiberadasComoEsgotado | `PositionsReleasedAsSoldOut` | A projeção mostra que essas posições não terão vaga. Ainda não é publicado: a pessoa vê o "esgotado" na página da fila | Notificação |
 | FilaEncerrada | `QueueClosed` | Fim da fila | Inventário (decide `RETIDO_PARA_REABERTURA`) |
 | ReaberturaAgendada | `SaleReopeningScheduled` | Vagas devolvidas depois do esgotamento viram nova venda | Notificação |
 
@@ -47,11 +47,11 @@ Chave: id da sessão (mantém a ordem das mudanças de estoque de uma sessão).
 | ReservaCriada | `HoldCreated` | Reserva feita, com o preço de cada assento travado (quem atravessa a virada paga cada assento pelo lote dele). Leva os itens **pedidos** e os **obtidos**: quando diferem, a reserva foi parcial | Suporte |
 | ReservaAguardandoConfirmacao | `HoldAwaitingConfirmation` | O Checkout iniciou a confirmação (pagamento em curso) | — |
 | ReservaConfirmada | `HoldConfirmed` | Pagamento confirmado; assentos vendidos | Suporte |
-| ReservaExpirada | `HoldExpired` | Prazo venceu (ou recusa do PSP, ou prazo longo) | Fila (projeção), Checkout |
-| ReservaLiberada | `HoldReleased` | O comprador desistiu ou o Checkout mandou liberar; leva o motivo (`BUYER_GAVE_UP`, `PAYMENT_FAILED`, `COOLING_OFF`) | Fila (projeção), Suporte |
+| ReservaExpirada | `HoldExpired` | Prazo venceu (ou recusa do PSP, ou prazo longo) | Checkout |
+| ReservaLiberada | `HoldReleased` | O comprador desistiu ou o Checkout mandou liberar; leva o motivo (`BUYER_GAVE_UP`, `PAYMENT_FAILED`, `COOLING_OFF`) | Suporte |
 | LoteVirou | `PriceTierAdvanced` | O lote acabou, pela última vaga ou pela data, e o próximo passou a valer. Na virada pela data, sai com a primeira reserva depois dela | Suporte |
-| SetorEsgotou | `SectionSoldOut` | Não há mais vaga livre no setor | Fila (projeção) |
-| VagasDevolvidas | `InventoryReturned` | Vagas voltaram ao estoque ou ficaram retidas para reabertura | Fila (projeção, reabertura) |
+| VagasMudaram | `AvailabilityChanged` | O número de vagas da sessão mudou: quantas estão livres e quantas, reservadas e não pagas, ainda podem voltar. No máximo um por segundo em cada sessão | Fila (projeção de "esgotado") |
+| VagasDevolvidas | `InventoryReturned` | Vagas voltaram ao estoque ou ficaram retidas para reabertura | Fila (reabertura) |
 | TitularDoSlotTrocado | `HolderSlotReassigned` | Troca de titular aceita | Titularidade |
 
 ## Checkout

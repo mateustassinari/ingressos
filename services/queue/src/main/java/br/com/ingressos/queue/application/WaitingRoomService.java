@@ -1,6 +1,7 @@
 package br.com.ingressos.queue.application;
 
 import br.com.ingressos.queue.domain.AccountId;
+import br.com.ingressos.queue.domain.Availability;
 import br.com.ingressos.queue.domain.DropReason;
 import br.com.ingressos.queue.domain.EventDayId;
 import br.com.ingressos.queue.domain.PollingInterval;
@@ -31,11 +32,16 @@ public class WaitingRoomService {
     private final AdmissionTokens tokens;
     private final VerificationSettings settings;
     private final CallingSettings calling;
+    private final SoldOutService soldOut;
+    private final Availabilities availabilities;
     private final Clock clock;
 
     WaitingRoomService(WaitingRooms rooms, QueuePositions positions, Arrivals arrivals, HumanVerifier verifier,
             CallingLine line, CallingPause pause, QueueEventPublisher events, AdmissionTokens tokens,
-            VerificationSettings settings, CallingSettings calling, Clock clock) {
+            VerificationSettings settings, CallingSettings calling, SoldOutService soldOut,
+            Availabilities availabilities, Clock clock) {
+        this.soldOut = soldOut;
+        this.availabilities = availabilities;
         this.rooms = rooms;
         this.positions = positions;
         this.arrivals = arrivals;
@@ -54,6 +60,7 @@ public class WaitingRoomService {
      *
      * @param peopleAhead quantas pessoas ainda não chamadas estão na frente
      * @param paused se a fila está parada porque o pagamento está fora do ar; o lugar continua guardado
+     * @param noTicketsNow se não há vaga livre agora: a fila espera alguma reserva não paga voltar
      * @param needsVerification se a página precisa pedir a verificação humana de novo
      * @param timeToConfirm quanto falta para confirmar presença; zero para quem não está sendo chamado. Na pausa,
      *         o relógio para, e a pessoa tem o prazo inteiro quando a fila voltar
@@ -62,7 +69,7 @@ public class WaitingRoomService {
      * @param admission com o que reservar; nulo para quem não está na vez
      * @param askAgainIn quando a página deve perguntar outra vez
      */
-    public record Place(PositionStatus status, long peopleAhead, boolean paused, boolean needsVerification,
+    public record Place(PositionStatus status, long peopleAhead, boolean paused, boolean noTicketsNow, boolean needsVerification,
             Duration timeToConfirm, boolean lastChance, @Nullable DropReason dropReason, @Nullable Admission admission,
             Duration askAgainIn) {
     }
@@ -88,14 +95,19 @@ public class WaitingRoomService {
     public record Entry(Place place, boolean created) {
     }
 
-    /** A sala e a hora do servidor, para a contagem regressiva não depender do relógio da pessoa. */
-    public record Room(WaitingRoom room, boolean open, Instant serverTime) {
+    /**
+     * A sala e a hora do servidor, para a contagem regressiva não depender do relógio da pessoa.
+     *
+     * @param soldOut se todos os ingressos já foram pagos
+     */
+    public record Room(WaitingRoom room, boolean open, boolean soldOut, Instant serverTime) {
     }
 
     /**
      * Entra na fila ou volta para o próprio lugar.
      *
      * @throws WaitingRoomClosedException se a sala ainda não abriu
+     * @throws SoldOutException se não há mais chance para quem chega agora
      */
     public Entry enter(EventDayId eventDayId, AccountId accountId, String verificationToken) {
         Instant now = now();
@@ -103,6 +115,7 @@ public class WaitingRoomService {
         if (!room.isOpen(now)) {
             throw new WaitingRoomClosedException(room.opensAt());
         }
+        soldOut.refuseIfNoChance(eventDayId, accountId, now);
         Arrivals.Arrival arrival = arrivals.register(eventDayId, accountId, verificationToken, now);
         QueuePosition position = arrival.position();
         if (arrival.verificationStarted()) {
@@ -148,7 +161,8 @@ public class WaitingRoomService {
     public Room describe(EventDayId eventDayId) {
         Instant now = now();
         WaitingRoom room = room(eventDayId);
-        return new Room(room, room.isOpen(now), now);
+        return new Room(room, room.isOpen(now),
+                availabilities.find(eventDayId).filter(Availability::soldOut).isPresent(), now);
     }
 
     /** Tokens que o próprio fornecedor já recusaria não precisam mais ser lembrados. */
@@ -160,9 +174,14 @@ public class WaitingRoomService {
         QueuePosition position = stored.asOf(now);
         long ahead = position.isInLine() ? positions.countAhead(position) : 0;
         boolean paused = pause.current().paused();
-        return new Place(position.status(), ahead, paused, position.needsVerification(now, settings.abandonedAfter()),
+        return new Place(position.status(), ahead, paused, noTicketsNow(position.eventDayId()),
+                position.needsVerification(now, settings.abandonedAfter()),
                 timeToConfirm(position, paused, now), position.lastChance(), position.dropReason(), admission(position, now),
                 PollingInterval.forPeopleAhead(ahead));
+    }
+
+    private boolean noTicketsNow(EventDayId eventDayId) {
+        return availabilities.find(eventDayId).filter(Availability::noneNow).isPresent();
     }
 
     private Duration timeToConfirm(QueuePosition position, boolean paused, Instant now) {

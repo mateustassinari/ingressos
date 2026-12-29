@@ -70,6 +70,9 @@ queue:
     presence-window: PT2M
     # Quem falta à primeira chamada volta a ser chamado depois desta quantidade de pessoas.
     second-chance-after: 1500
+    # Quantas pessoas contar para cada vaga, porque nem todas aparecem ou compram. Com poucas vagas livres, limita quantas
+    # são chamadas ao mesmo tempo; sem nenhuma, diz quem ainda tem chance e quem recebe o "esgotado".
+    people-per-ticket: 3
     # De quanto em quanto tempo a fila anda e as chamadas vencidas são tratadas.
     interval: PT1S
   admission:

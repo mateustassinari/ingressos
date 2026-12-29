@@ -1,5 +1,6 @@
 package br.com.ingressos.inventory.adapter.events;
 
+import br.com.ingressos.inventory.domain.AvailabilityChanged;
 import br.com.ingressos.inventory.domain.HoldAwaitingConfirmation;
 import br.com.ingressos.inventory.domain.HoldConfirmed;
 import br.com.ingressos.inventory.domain.HoldCreated;
@@ -87,6 +88,14 @@ final class InventoryMessages {
 
         static HoldExpiredV1 of(HoldExpired e) {
             return new HoldExpiredV1(e.holdId().value(), e.eventDayId().value());
+        }
+    }
+
+    /** Contrato com a Fila: {@code libs/testing}, {@code contracts/availability-changed.v1.json}. */
+    record AvailabilityChangedV1(UUID eventDayId, long revision, int available, int mayReturn) {
+
+        static AvailabilityChangedV1 of(AvailabilityChanged e) {
+            return new AvailabilityChangedV1(e.eventDayId().value(), e.revision(), e.available(), e.mayReturn());
         }
     }
 

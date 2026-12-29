@@ -2,6 +2,7 @@ package br.com.ingressos.queue.adapter.web;
 
 import br.com.ingressos.queue.application.NotYourTurnException;
 import br.com.ingressos.queue.application.QueuePausedException;
+import br.com.ingressos.queue.application.SoldOutException;
 import br.com.ingressos.queue.application.VerificationTokenReusedException;
 import br.com.ingressos.queue.application.WaitingRoomClosedException;
 import br.com.ingressos.shared.NotFoundException;
@@ -37,6 +38,11 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler
     ProblemDetail paused(QueuePausedException e) {
         return problem(HttpStatus.CONFLICT, "Fila parada", e.getMessage());
+    }
+
+    @ExceptionHandler
+    ProblemDetail soldOut(SoldOutException e) {
+        return problem(HttpStatus.CONFLICT, "Esgotado", e.getMessage());
     }
 
     @ExceptionHandler

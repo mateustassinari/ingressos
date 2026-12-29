@@ -6,7 +6,7 @@ package br.com.ingressos.inventory.domain;
  */
 public sealed interface InventoryDomainEvent
         permits HoldCreated, HoldAwaitingConfirmation, HoldConfirmed, HoldReleased, HoldExpired,
-        PriceTierAdvanced {
+        PriceTierAdvanced, AvailabilityChanged {
 
     EventDayId eventDayId();
 }

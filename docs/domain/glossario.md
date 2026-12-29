@@ -17,7 +17,7 @@
 | **Posição pendente** | estado `PENDING` | Posição que já tem número, mas ainda espera a verificação humana | Fila | Guarda o lugar, mas não pode ser chamada |
 | **Chamada** | `call()` / estado `CALLED` | Momento em que a posição é liberada para comprar; exige presença em até N min | Fila | Ausente: segunda chance (recua uma vez); ausente de novo: descartada |
 | **Segunda chance** | `requeue()`; a posição volta a `WAITING`, com `lastChance` | Recuo único de uma posição chamada que não confirmou presença | Fila | — |
-| **Posição plausível** | `isViable()` | Posição que ainda pode receber vaga (vagas que podem voltar + margem) | Fila | As demais recebem "esgotado" e são liberadas |
+| **Posição plausível** | `peopleWithAChance()` | Posição que ainda pode receber vaga: as primeiras da fila, 3 para cada vaga que pode voltar | Fila | As demais recebem "esgotado" e são liberadas |
 | **Token de liberação** | `AdmissionToken` | Token assinado (id da conta, sessão, validade) entregue a quem foi chamado | Fila (emite), Inventário (valida) | A reserva sai sempre em nome da conta do token; o Inventário valida localmente ([ADR 14](../adr/0014-token-da-fila-assinado.md)). Vencido, a pessoa pode entrar de novo, no fim da fila |
 | **Esgotado** | `SoldOut` | *Calculado*: não há vaga livre nem vaga que possa voltar para aquela posição | Fila, Inventário | "Sem vaga agora" ≠ "sem vaga para sempre" |
 | **Reserva** | `Hold` | Retenção de estoque com preço travado e prazo para pagar | Inventário | Pode ser parcial, no numerado e na pista. Criada pelo cliente direto no Inventário |

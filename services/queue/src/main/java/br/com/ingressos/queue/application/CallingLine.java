@@ -11,7 +11,7 @@ import org.jspecify.annotations.Nullable;
 /** Porta: a fila vista por quem chama. Tudo aqui roda dentro de uma transação. */
 public interface CallingLine {
 
-    /** As sessões com a venda aberta e alguém esperando. */
+    /** As sessões com a venda aberta, alguém esperando e, até onde se sabe, vaga livre. */
     List<EventDayId> withPeopleToCall(Instant now);
 
     /** O ritmo já gasto de uma sala, nulo antes da primeira chamada. */
@@ -29,6 +29,19 @@ public interface CallingLine {
 
     /** Chama as próximas pessoas verificadas, na ordem da fila. */
     List<QueuePosition> callNext(EventDayId eventDayId, int people, Instant confirmBy);
+
+    /** Quantas pessoas foram chamadas e ainda não confirmaram. */
+    int countCalled(EventDayId eventDayId);
+
+    /** Quantas pessoas esperam na fila, contando no máximo até {@code atMost}. */
+    long countInLine(EventDayId eventDayId, long atMost);
+
+    /**
+     * Libera com "esgotado" até {@code limit} pessoas que estão depois das {@code kept} primeiras da fila.
+     *
+     * @return quantas foram liberadas
+     */
+    int dropSoldOutAfter(EventDayId eventDayId, long kept, int limit);
 
     /** Chamadas com o prazo vencido, travadas até o fim da transação. */
     List<QueuePosition> lockExpiredCalls(Instant now, int limit);

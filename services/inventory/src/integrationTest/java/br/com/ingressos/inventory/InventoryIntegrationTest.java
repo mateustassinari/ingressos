@@ -13,12 +13,12 @@ import org.springframework.context.annotation.Import;
 
 /**
  * Aplicação inteira, MockMvc, Postgres e Redpanda em containers; o contexto é reaproveitado entre as classes.
- * O relógio é o {@link MutableClock}, e a expiração agendada fica desligada: os testes a chamam
- * quando querem.
+ * O relógio é o {@link MutableClock}, e a expiração e o aviso de vagas agendados ficam desligados: os
+ * testes os chamam quando querem.
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
-@SpringBootTest(properties = "inventory.hold.expiration.enabled=false")
+@SpringBootTest(properties = {"inventory.hold.expiration.enabled=false", "inventory.availability.enabled=false"})
 @AutoConfigureMockMvc
 @Import({PostgresTestConfiguration.class, RedpandaTestConfiguration.class, RedisTestConfiguration.class,
         TestClockConfiguration.class})
